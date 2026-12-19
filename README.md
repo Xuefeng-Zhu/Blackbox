@@ -2,6 +2,14 @@
 
 Investigate a production error alongside the AI-assisted change that may have caused it. Blackbox separates release evidence from the results of a controlled test.
 
+[Open the hosted demo](https://blackbox-buildbreak.vercel.app/). The public workspace uses synthetic data. The team workspace uses a WorkOS staging organization, a dedicated Sentry test project and a Convex cloud deployment.
+
+## Hosted demo
+
+Vercel builds the frontend from `main`. Only the production build for this project's verified Vercel domain gets the public browser settings in `next.config.ts`. The hosted demo uses WorkOS PKCE and a same-origin Next.js route. Secure, HttpOnly session cookies keep the refresh token out of JavaScript. Convex validates the access token and checks team roles. Use only test data with this staging organization.
+
+Deploy Convex functions separately from the frontend. Keep provider secrets in the Convex deployment settings. Configure the exact application origin for CORS and the root URL for both sign-in and sign-out redirects in WorkOS.
+
 ## Run locally
 
 Use Node 24 and npm. In a fresh checkout, run the following commands.

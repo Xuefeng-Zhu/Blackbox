@@ -10,6 +10,7 @@ const nextConfig: NextConfig = {
   devIndicators: false,
   env: hosted
     ? {
+        NEXT_PUBLIC_HOSTED_AUTH: "true",
         NEXT_PUBLIC_CONVEX_URL: "https://terrific-fennec-195.convex.cloud",
         NEXT_PUBLIC_WORKOS_CLIENT_ID: "client_01MA88MYVBKHN7WDT8SGQJFNT3",
         NEXT_PUBLIC_WORKOS_REDIRECT_URI:

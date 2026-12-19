@@ -8,6 +8,8 @@ import {
 import { AuthKitProvider, useAuth } from "@workos-inc/authkit-react";
 import Workspace from "@/components/Workspace";
 
+import { HostedWorkspace, useHostedAuth } from "./hosted";
+
 const url = process.env.NEXT_PUBLIC_CONVEX_URL;
 const client = url ? new ConvexReactClient(url) : null;
 const id = process.env.NEXT_PUBLIC_WORKOS_CLIENT_ID;
@@ -52,6 +54,12 @@ export default function Page() {
       <ConvexProvider client={client}>
         <Workspace />
       </ConvexProvider>
+    );
+  if (process.env.NEXT_PUBLIC_HOSTED_AUTH === "true")
+    return (
+      <ConvexProviderWithAuth client={client} useAuth={useHostedAuth}>
+        <HostedWorkspace />
+      </ConvexProviderWithAuth>
     );
   return (
     <AuthKitProvider
