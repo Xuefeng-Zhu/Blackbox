@@ -32,7 +32,10 @@ function Connected() {
       key={user?.id ?? "public"}
       account={{
         signedIn: !!user,
-        toggle: () => (user ? signOut() : void signIn()),
+        toggle: () =>
+          user
+            ? signOut({ returnTo: process.env.NEXT_PUBLIC_WORKOS_REDIRECT_URI })
+            : void signIn(),
       }}
     />
   );
