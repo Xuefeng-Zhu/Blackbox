@@ -1,0 +1,43 @@
+# Hackathon log
+
+- **Project:** Blackbox
+- **Event:** Build Break
+- **What it does:** Connects incident evidence to AI-assisted changes and tests a proposed payment policy against a synthetic checkout trace.
+- **Live app:** not deployed
+- **Repo:** private
+- **Frontend:** not deployed
+- **Convex deployment:** not deployed
+- **Components:** none
+- **Partner stack:** convex, workos, assemblyai, entire, sentry
+- **Convex features:** schema, tables, indexes, realtime queries, mutations, actions
+- **Auth:** WorkOS (team mode only)
+- **AI models:** universal-3-pro, universal-2 (optional AssemblyAI transcription), gpt-6-luna (default for optional OpenAI questions)
+- **Started:** 2026-12-19T22:33:32Z
+- **Last updated:** 2026-12-19T23:33:01Z
+
+## Partner evidence
+
+- **Convex:** Syncs the demo verification result across clients and stores a team incident snapshot (`convex/schema.ts`, `convex/incidents.ts`, `components/Workspace.tsx`).
+- **WorkOS:** Optional team login with organization and admin checks, disabled in the public demo (`app/page.tsx`, `convex/permissions.ts`, `convex/auth.config.ts`).
+- **AssemblyAI:** Optional recorded question transcription for team members (`convex/voice.ts`, `components/Panels.tsx`).
+- **Entire:** Reads local checkpoint metadata and links an imported session to a release by full commit SHA (`scripts/checkpoint.mjs`, `lib/incident.ts`, `convex/incidents.ts`).
+- **Sentry:** Optional manual import of an issue and its latest event for a configured project (`convex/incidents.ts`, `lib/incident.ts`).
+
+## Log
+
+### 2026-12-19 - working tree
+Replaced the Next.js starter chat with an incident timeline, rule-based questions and Markdown export.
+Replayed 1,440 synthetic checkouts. Restoring the timeout reduced failures from 416 to 149. One retry reduced them to six.
+Verified that a second local Convex client sees the result and reset (`tests/local.mjs`).
+Added optional team questions via the OpenAI Responses API and audio uploads (`convex/investigate.ts`, `components/Panels.tsx`).
+Tested a real public Entire checkpoint with simulated identities and HTTP responses. Live provider calls were unverified at this stage (`tests/services.test.ts`).
+The initial timeline uses local file timestamps from before the first commit.
+
+### 2026-12-19 - live integration checks
+Configured local Convex and verified the WorkOS Staging sign-in page opens from Blackbox.
+Triggered one controlled coupon error on a public revision. Matched the Sentry event to its Entire checkpoint by full commit SHA (`scripts/prepare-live.mjs`).
+AssemblyAI transcribed a synthetic voice question. GPT-5.4 mini correctly counted seven files from the public checkpoint. The original model was unavailable.
+Signed in through WorkOS, imported the issue and checkpoint in the team UI, then verified they persisted across sign-out and sign-in. A second spoken question reached OpenAI unchanged. A Chinese follow-up cited both sources and distinguished the release match from proof of causation.
+
+### 2026-12-19 - model update
+Switched team questions to GPT-6 Luna (`lib/investigation.ts`). Verified the model against the public checkpoint.

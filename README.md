@@ -1,0 +1,75 @@
+# Blackbox
+
+Investigate a production error alongside the AI-assisted change that may have caused it. Blackbox separates release evidence from the results of a controlled test.
+
+## Run locally
+
+Use Node 24 and npm. In a fresh checkout, run the following commands.
+
+```sh
+npm ci
+CONVEX_AGENT_MODE=anonymous npm run dev
+```
+
+The first run downloads the Convex local backend, writes local configuration to the ignored .env.local file and starts Next.js on [127.0.0.1:3000](http://127.0.0.1:3000). Use a fresh checkout without a previously configured Convex deployment for local-only development. Keep the process running while testing.
+
+1. Open **Replay incident**. Expand timeline events to inspect the simulated checkpoint, release and error.
+2. Ask **What changed?** or **How many errors?**. Guests use deterministic lookup. Signed-in team members with OpenAI enabled use the model identified under each answer.
+3. Open **Demo workspace → Copy room link** in a second tab. Choose **Verify fix** to compare the same simulated requests against three policies. Anyone with the room link can reset this result.
+4. Choose **Export** for a Markdown incident report. It contains the displayed incident and evidence. Review team reports before sharing them.
+
+All INC-042 records, including its abbreviated commit and checkpoint, are synthetic. The post-deploy fixture generates 40 requests per 30-second bucket for 18 minutes, with latencies chosen to reproduce the displayed distribution. The script counts 416 failures on the 300 ms policy, 149 with a one-second timeout and six with an additional retry. This is a controlled illustration, not a measurement of a production service. No code from a connected repository executes. No payments are made.
+
+## Optional team workspace
+
+The demo runs without accounts. Team mode keeps one current issue snapshot for one configured WorkOS organization. Importing another issue replaces it. Only an organization admin can sync an issue or attach a checkpoint. Members can inspect the shared snapshot and use voice input.
+
+### Local setup and live test
+
+1. Copy `.env.blackbox.example` to `.env.blackbox.local`, set mode 600 and fill in the private file once. Keep the file out of Git and chat. Use the same WorkOS staging organization and Sentry project throughout. See the sections below for the fields. The local helper replaces the manual copying steps.
+2. With local Convex running, use `npm run check:local` for a presence check, then `npm run connect:local`. Only completed groups are piped to local Convex. The script skips empty fields and refuses conflicting backend values. For WorkOS it installs the JWT template and writes the public frontend settings to .env.development.local. Restart Next.js if needed.
+3. Supply a numeric `SENTRY_ISSUE_ID` and a local path in `ENTIRE_REPO`. The latest Sentry event must have a release with a full commit SHA. The optional `ENTIRE_COMMIT` restricts matching to that SHA. Run `npm run prepare:live` to check the release against a local Entire checkpoint. Review the resulting file in the Git-ignored .blackbox directory.
+4. In Integrations sign in as a WorkOS admin and sync that issue. Import the reviewed metadata file. Recheck the displayed release and checkpoint. On another signed-in client, select the team incident under Incidents.
+5. Record or upload a question such as “Which files changed and what evidence is still missing?” Check the AssemblyAI transcript, then send. Confirm the returned model ID and compare the citations with Sentry and Entire. A rule-based response or a simulated test does not pass this live check.
+
+### OpenAI
+
+Set `OPENAI_API_KEY` on the Convex backend, with permission to create Responses. The default model is GPT-6 Luna (`gpt-6-luna`), configurable via `OPENAI_MODEL`. The action sends the question and selected evidence (issue, error title, project, environment, timestamps, volume, release and optional checkpoint details) to OpenAI with `store: false`. Common sensitive patterns are masked, but review what you import and use only approved test data. Authentication and organization checks precede provider calls. Model failures surface as errors. A checkpoint link is evidence of a change, not a root cause determination.
+
+### WorkOS and Convex
+
+1. Configure an AuthKit browser client with the application origin allowed for CORS, a redirect to the application root, and a sign-out redirect. Use the same hostname everywhere. The local default is `http://127.0.0.1:3000/`.
+2. Set `WORKOS_CLIENT_ID` and `WORKOS_ORG_ID` in the Convex backend environment. Enable the standard organization ID and role claims. The role slug for writes is `admin`.
+3. Copy `config/auth.config.ts.example` to `convex/auth.config.ts` after setting the client ID. Convex requires the variable as soon as it loads that file. The template configures WorkOS JWT verification for Convex.
+4. Add `NEXT_PUBLIC_WORKOS_CLIENT_ID` and `NEXT_PUBLIC_WORKOS_REDIRECT_URI` to the frontend environment and restart the development command. Only the public client ID and redirect URI belong in these variables. Use **Integrations** to sign in.
+
+### Sentry
+
+Set backend variables `SENTRY_ORG` and `SENTRY_PROJECT` to the allowed slugs and `SENTRY_AUTH_TOKEN` to a read-only token for the issue and event APIs. Choose **Integrations → Sync issue** with a numeric Sentry issue ID. The backend requests [issue details](https://docs.sentry.io/api/events/retrieve-an-issue/) and the [latest event](https://docs.sentry.io/api/events/retrieve-an-issue-event/), then stores selected fields and available hourly counts. Sync again to refresh. This is manual import, with no background monitoring. Titles and file paths can still contain sensitive content.
+
+### Entire
+
+Use a checkout with a local [Entire checkpoint](https://github.com/entireio/cli) for the deployed commit. To export the first session of its HEAD commit, run from Blackbox:
+
+```sh
+node --experimental-strip-types scripts/checkpoint.mjs /path/to/checkout HEAD 0 > /tmp/blackbox-metadata.json
+```
+
+Alternatively supply an explicit commit SHA and session index. The script reads the commit trailer and local checkpoint metadata from the Git refs or v1 branch layout. It never reads the prompt or transcript. Inspect the exported JSON before selecting it in **Integrations**. You can also import session metadata.json directly if it contains the commit SHA. Blackbox retains the checkpoint ID, agent, full commit, timestamp, up to 40 paths and an optional intent excerpt. A link requires a complete SHA in the Sentry release string. The uploaded file is an admin assertion, not proof of origin or causation.
+
+### AssemblyAI
+
+Set `ASSEMBLYAI_API_KEY` in the Convex backend. Signed-in organization members can tap the microphone to record a question, then tap again to stop. Recording stops automatically after 20 seconds. The clip goes to AssemblyAI for transcription. Alternatively attach a short audio file under 1.5 MB. Review the text before sending a question. Blackbox does not save the clip or transcript in its database.
+
+## Verification
+
+```sh
+npm test
+npm run test:services
+npm run lint
+npm run build
+# With local Convex running on port 3210
+node --test tests/local.mjs
+```
+
+The integration tests use a disposable demo room and a separate realtime subscriber. The service tests use an in-memory Convex backend, simulated identities and mocked HTTP responses. Set BLACKBOX_TEST_METADATA to a reviewed Entire session metadata file to exercise the same flow with real metadata. The automated suite does not use external partner accounts. The patch simulator is only enabled on INC-042. For team incidents the report explicitly leaves reproduction open.
