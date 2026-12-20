@@ -31,11 +31,12 @@ import {
   publicReport,
 } from "@/lib/publicRun";
 import { Luna, EvidenceText, useDemoChat } from "./Luna";
+import DecisionReplay from "./DecisionReplay";
 import waveform from "./waveform.json";
 
 const steps = [
   { name: "Inspect error", source: "Sentry", icon: CircleAlert },
-  { name: "Match release", source: "Entire", icon: GitCommitHorizontal },
+  { name: "AI decisions", source: "Entire", icon: GitCommitHorizontal },
   { name: "Ask by voice", source: "AssemblyAI", icon: AudioLines },
   { name: "Review findings", source: "GPT-6 Luna", icon: MessagesSquare },
   { name: "Compare inputs", source: "Python test results", icon: FlaskConical },
@@ -223,7 +224,7 @@ export default function Replay() {
                 {
                   [
                     event.error,
-                    "Did this release include the change?",
+                    "AI Decision Replay",
                     "Listen to the original question",
                     "What does the evidence prove?",
                     "Does another coupon work?",
@@ -292,9 +293,11 @@ export default function Replay() {
               {step === 1 && (
                 <>
                   <p>
-                    Compare Sentry’s release with the Git commit in the Entire
-                    checkpoint.
+                    Follow four recorded actions from a public Entire session to
+                    see why the tests passed even though the coupon raised an error.
                   </p>
+                  <DecisionReplay />
+                  <b>Does the release match this checkpoint?</b>
                   <div className="hashes">
                     <div>
                       Sentry release

@@ -11,11 +11,62 @@ export const event = {
   line: 23,
   method: "apply_coupon",
 };
+// Selected successful tool calls from session 0. Record numbers are 1-based
+// lines in the pinned Entire transcript. Never embed prompts or raw tool output.
+export const decisionReplay = {
+  revision: "496d1e9001adde12e27fed677f88d885f5199fcb",
+  session: 0,
+  frames: [
+    {
+      record: 20,
+      at: "2026-08-18T10:30:37.909Z",
+      tool: "Write",
+      label: "Rule",
+      title: "Reject unknown coupons",
+      detail:
+        "Claude Code wrote a lookup for two coupon codes. A missing code raises UnknownCouponError at the same line Sentry later captured.",
+      file: event.frame,
+      lines: "L20-L23",
+    },
+    {
+      record: 22,
+      at: "2026-08-18T10:30:47.913Z",
+      tool: "Write",
+      label: "Test",
+      title: "Expect the exception",
+      detail:
+        "The new test uses pytest.raises to require UnknownCouponError for “NOPE” on 1,000 cents. The later Sentry test used a different invalid code on 1,200 cents.",
+      file: "tests/billing/test_coupons.py",
+      lines: "L14-L16",
+    },
+    {
+      record: 23,
+      at: "2026-08-18T10:30:50.181Z",
+      tool: "Edit",
+      label: "Edit",
+      title: "Correct the test syntax",
+      detail:
+        "The edit removed a stray colon after the test call. The test still expects the exception and the coupon rule stayed unchanged.",
+      file: "tests/billing/test_coupons.py",
+      lines: "L16",
+    },
+    {
+      record: 25,
+      at: "2026-08-18T10:30:54.576Z",
+      tool: "Bash",
+      label: "Run",
+      title: "Why green tests and a Sentry error can coexist",
+      detail:
+        "The recorded pytest run reached 100% with 71 passing dots. The test expects the error Blackbox later triggered. The session does not show how a checkout should handle it.",
+    },
+  ],
+};
 export const checkpoint = {
   id: "d6c619d8c184",
   commit: "29fe61172dd583f5adb0220c26563328f964ab38",
   created: "2026-08-18T10:31:49.095Z",
   agent: "Claude Code",
+  decisionReplay,
   files: [
     ".github/workflows/ci.yml",
     ".herve.yml",
@@ -90,6 +141,27 @@ export function publicReport(lang: keyof typeof findings) {
         ")",
       checkpoint.files
         .map((file) => "- [" + file + "](" + sourceLink(file) + ")")
+        .join("\n"),
+      "## AI Decision Replay",
+      "Selected Claude Code actions from ffelten/orbit-billing · Entire session 0 · UTC. Times refer to the coding session, not the later Sentry test.",
+      "Entire transcript revision `" + decisionReplay.revision + "`",
+      decisionReplay.frames
+        .map(
+          (frame) =>
+            "- " +
+            frame.at +
+            " · Record " +
+            frame.record +
+            " · " +
+            frame.tool +
+            " · **" +
+            frame.title +
+            "** — " +
+            frame.detail +
+            (frame.file
+              ? " [Source](" + sourceLink(frame.file) + "#" + frame.lines + ")"
+              : ""),
+        )
         .join("\n"),
       "## AssemblyAI transcript and recorded " + model + " responses",
       voice.transcript,

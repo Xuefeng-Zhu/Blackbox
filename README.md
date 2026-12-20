@@ -4,7 +4,9 @@ Investigate a production error alongside the AI-assisted change that may have ca
 
 [Try the public investigation](https://blackbox-buildbreak.vercel.app/demo) without signing in. Inspect the captured coupon exception, compare the Sentry release with the [public commit](https://github.com/ffelten/orbit-billing/commit/29fe61172dd583f5adb0220c26563328f964ab38), play the original synthesized question, and inspect the recorded AssemblyAI transcript and GPT-6 Luna answers. Select an evidence citation to revisit its source. Compare three inputs and download the Markdown report.
 
-Ask GPT-6 Luna a live question from any step. Try “Which coupon saved more, and does that prove the error was fixed?” You can also send the original transcript for a new answer. The report contains the recorded answers and excludes your conversation.
+Choose **AI decisions** to replay four Claude Code actions from the public [orbit-billing repository](https://github.com/ffelten/orbit-billing). The test expects an exception for an unknown coupon. Ask GPT-6 Luna “Why did the tests pass if Sentry caught an error?” from any step. The report includes the reviewed actions and recorded answers and excludes your conversation.
+
+The replay uses session 0 of Entire checkpoint `d6c619d8c184`. Its four records are numbered by line in `transcript.jsonl`. To verify the summaries locally, run `node --experimental-strip-types scripts/verify-replay.mjs /path/to/orbit-billing` with the source commit and the full `entire/checkpoints/v1` history available locally. Only summaries are included in the demo and its model context. This reads an existing public checkpoint and does not create a session in your Entire account.
 
 The replay uses reviewed test fields in `lib/publicRun.ts` and a PCM copy of the test clip in `public/demo/question.wav`. The English follow-up was recorded separately against the same incident. Two valid coupons were checked locally against the same revision. Only the rejected coupon generated a Sentry event. The public action cannot query team incidents. Only an explicit live question triggers paid inference.
 

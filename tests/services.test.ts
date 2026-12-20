@@ -212,6 +212,12 @@ describe("public demo questions", () => {
     const { evidence } = JSON.parse(body.input);
     expect(evidence.Sentry.issue).toBe("BLACKBOX-TEST-1");
     expect(evidence.Entire.files).toHaveLength(7);
+    expect(
+      evidence.Entire.decisionReplay.frames.map(
+        (f: { record: number }) => f.record,
+      ),
+    ).toEqual([20, 22, 23, 25]);
+    expect(evidence.Entire.decisionReplay.frames[1].detail).toContain("NOPE");
     expect(evidence.Inputs.results[1].resultCents).toBe(1080);
     expect(evidence.AssemblyAI.transcript).toContain("How many files");
     const ledger = await t.run((ctx) => ctx.db.query("demoQuota").collect());

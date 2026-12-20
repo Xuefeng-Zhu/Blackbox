@@ -5,6 +5,7 @@ import { matches } from "../lib/incident.ts";
 import {
   event,
   checkpoint,
+  decisionReplay,
   controls,
   voice,
   findings,
@@ -20,6 +21,24 @@ test("public evidence matches the Sentry release and recorded file count", () =>
   assert.deepEqual(
     controls.map((c) => c.cents),
     [null, 1080, 960],
+  );
+});
+test("the replay uses four ordered, reviewed actions from the coding session", () => {
+  assert.equal(checkpoint.decisionReplay, decisionReplay);
+  assert.deepEqual(
+    decisionReplay.frames.map((f) => f.record),
+    [20, 22, 23, 25],
+  );
+  let previous = 0;
+  for (const frame of decisionReplay.frames) {
+    const at = Date.parse(frame.at);
+    assert.ok(previous < at && at < Date.parse(checkpoint.created));
+    if (frame.file) assert.ok(checkpoint.files.includes(frame.file));
+    previous = at;
+  }
+  assert.doesNotMatch(
+    JSON.stringify(decisionReplay),
+    /session_id|prompt|file_path|tool_use|\/Users\/|@example/i,
   );
 });
 test("the public question is a 16 kHz mono clip without attached metadata", () => {
@@ -46,6 +65,9 @@ test("both exports contain evidence and recorded answers, with no private links"
       "[Sentry]",
       "[Entire]",
       "gpt-6-luna",
+      "AI Decision Replay",
+      decisionReplay.revision,
+      ...decisionReplay.frames.map((frame) => frame.detail),
     ])
       assert.ok(text.includes(term));
     assert.doesNotMatch(
