@@ -23,6 +23,7 @@ const citations: Record<string, number> = {
   "[Entire]": 1,
   "[AssemblyAI]": 2,
   "[Inputs]": 4,
+  "[Daytona]": 4,
 };
 
 export function EvidenceText({
@@ -33,7 +34,9 @@ export function EvidenceText({
   go: (n: number) => void;
 }) {
   return text
-    .split(/(\[(?:Sentry|Entire|Inputs|AssemblyAI)\]|`[^`]+`|\*\*[^*]+\*\*)/)
+    .split(
+      /(\[(?:Sentry|Entire|Inputs|Daytona|AssemblyAI)\]|`[^`]+`|\*\*[^*]+\*\*)/,
+    )
     .map((part, i) => {
       if (Object.hasOwn(citations, part))
         return (

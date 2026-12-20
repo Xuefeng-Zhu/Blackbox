@@ -31,6 +31,7 @@ import {
   publicReport,
 } from "@/lib/publicRun";
 import { Luna, EvidenceText, useDemoChat } from "./Luna";
+import { Daytona, useDaytona } from "./Daytona";
 import DecisionReplay from "./DecisionReplay";
 import waveform from "./waveform.json";
 
@@ -39,7 +40,7 @@ const steps = [
   { name: "AI decisions", source: "Entire", icon: GitCommitHorizontal },
   { name: "Ask by voice", source: "AssemblyAI", icon: AudioLines },
   { name: "Review findings", source: "GPT-6 Luna", icon: MessagesSquare },
-  { name: "Compare inputs", source: "Python test results", icon: FlaskConical },
+  { name: "Compare inputs", source: "Daytona", icon: FlaskConical },
 ];
 const sha = checkpoint.commit;
 const matched = matches(event.release, sha);
@@ -100,6 +101,7 @@ export default function Replay() {
   const chat = useDemoChat();
   const [askedVoice, setAskedVoice] = useState(false);
   const [step, setStep] = useState(0);
+  const sandbox = useDaytona(step === steps.length - 1);
   const [visited, setVisited] = useState<number[]>([0]);
   const [transcript, setTranscript] = useState(false);
   const [answered, setAnswered] = useState(false);
@@ -141,7 +143,9 @@ export default function Replay() {
   function download() {
     const link = document.createElement("a");
     link.href = URL.createObjectURL(
-      new Blob([publicReport(lang)], { type: "text/markdown;charset=utf-8" }),
+      new Blob([publicReport(lang), sandbox.report], {
+        type: "text/markdown;charset=utf-8",
+      }),
     );
     link.download = event.issue + "-investigation.md";
     link.click();
@@ -227,7 +231,7 @@ export default function Replay() {
                     "AI Decision Replay",
                     "Listen to the original question",
                     "What does the evidence prove?",
-                    "Does another coupon work?",
+                    "Can checkout handle the error?",
                   ][step]
                 }
               </h2>
@@ -288,13 +292,17 @@ export default function Replay() {
                       </dd>
                     </div>
                   </dl>
+                  <button className="back" onClick={() => go(4)}>
+                    Test a checkout fix in Daytona <ArrowRight size={15} />
+                  </button>
                 </>
               )}
               {step === 1 && (
                 <>
                   <p>
                     Follow four recorded actions from a public Entire session to
-                    see why the tests passed even though the coupon raised an error.
+                    see why the tests passed even though the coupon raised an
+                    error.
                   </p>
                   <DecisionReplay />
                   <b>Does the release match this checkpoint?</b>
@@ -424,6 +432,7 @@ export default function Replay() {
               )}
               {last && (
                 <>
+                  <Daytona {...sandbox} />
                   <p>
                     Switch the input to compare recorded results from the same
                     revision of <code>{event.method}</code> on a $12.00 order.
@@ -456,10 +465,7 @@ export default function Replay() {
                         : "The coupon was recognized and applied."}
                     </span>
                   </div>
-                  <p>
-                    The invalid input reproduces the exception. To establish a
-                    regression, run the same test on the previous revision.
-                  </p>
+
                   {downloaded && (
                     <p role="status" className="small">
                       Report prepared. It includes the evidence, recorded
@@ -481,11 +487,12 @@ export default function Replay() {
               <button
                 className="btn primary"
                 disabled={
-                  !!chat.pending &&
-                  step === 2 &&
-                  transcript &&
-                  !answered &&
-                  !askedVoice
+                  (last && sandbox.pending) ||
+                  (!!chat.pending &&
+                    step === 2 &&
+                    transcript &&
+                    !answered &&
+                    !askedVoice)
                 }
                 onClick={() => {
                   if (last) download();

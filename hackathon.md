@@ -2,18 +2,18 @@
 
 - **Project:** Blackbox
 - **Event:** Build Break
-- **What it does:** Connects incident evidence to AI-assisted changes and tests a proposed payment policy against a synthetic checkout trace.
+- **What it does:** Connects a Sentry incident to an AI-assisted change and tests a proposed checkout handler in a temporary Daytona sandbox.
 - **Live app:** https://blackbox-buildbreak.vercel.app/demo
 - **Repo:** private
 - **Frontend:** Vercel
 - **Convex deployment:** https://terrific-fennec-195.convex.cloud
 - **Components:** none
-- **Partner stack:** convex, workos, assemblyai, entire, sentry
+- **Partner stack:** convex, workos, assemblyai, entire, sentry, daytona
 - **Convex features:** schema, tables, indexes, realtime queries, mutations, actions
 - **Auth:** WorkOS (team mode only)
 - **AI models:** universal-3-pro, universal-2 (optional AssemblyAI transcription), gpt-6-luna (default for optional OpenAI questions)
 - **Started:** 2026-12-19T22:33:32Z
-- **Last updated:** 2026-12-20T00:21:13Z
+- **Last updated:** 2026-12-20T03:52:10Z
 
 ## Partner evidence
 
@@ -22,6 +22,7 @@
 - **AssemblyAI:** Transcribes questions from the public microphone, browser call and team workspace (`app/demo/OnCall.tsx`, `convex/demoVoice.ts`, `convex/voice.ts`).
 - **Entire:** Reads local checkpoint metadata and links an imported session to a release by full commit SHA (`scripts/checkpoint.mjs`, `lib/incident.ts`, `convex/incidents.ts`).
 - **Sentry:** Optional manual import of an issue and its latest event for a configured project (`convex/incidents.ts`, `lib/incident.ts`).
+- **Daytona:** Runs the pinned Python module and a proposed checkout handler with three fixed inputs. Convex stores the checked results for the public report and Luna citations (`convex/daytona.ts`, `convex/replays.ts`, `app/demo/Daytona.tsx`).
 
 ## Log
 
@@ -59,6 +60,10 @@ Verified a signed-out Chinese question and follow-up locally. Luna calculated a 
 ### 2026-12-20 - 2037b2c
 Linked four selected Claude Code actions to the incident in the Entire replay. The recorded test expected the exception for a different invalid coupon (`lib/publicRun.ts`, `app/demo/DecisionReplay.tsx`).
 
-### 2026-12-20 - working tree
+### 2026-12-20 - 78c7932
 Added a public microphone and an on-call browser demo with an audible briefing, editable AssemblyAI transcripts and spoken GPT-6 Luna replies. Re-recorded the sample through a browser audio track and verified that Luna distinguished seven changed files from the two files shown in the selected actions.
 Added an optional WorkOS admin call flow with a fixed destination, PIN and three questions per call. Verified Twilio callbacks with simulated providers only (`convex/phone.ts`, `tests/oncall.test.ts`).
+
+### 2026-12-20 - working tree
+Verified six checks in a real Daytona sandbox using the public coupon module at commit `29fe6117`. The original raised UnknownCouponError on line 23 and the candidate asked for a different code. Both returned $10.80 and $9.60 for the valid coupons. The sandbox was deleted and no checkout change was deployed.
+Added shared run limits, timestamped results and tests for rejected source changes, incorrect totals and cleanup failures (`tests/daytona.test.ts`).

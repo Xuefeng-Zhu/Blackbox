@@ -20,7 +20,24 @@ export const incident = v.object({
   times: v.array(v.number()),
   evidence: v.optional(evidence),
 });
+export const receipt = v.object({
+  commit: v.string(),
+  finishedAt: v.number(),
+  elapsedMs: v.number(),
+  results: v.array(
+    v.object({
+      code: v.string(),
+      original: v.string(),
+      candidate: v.string(),
+    }),
+  ),
+});
 export default defineSchema({
+  sandboxRuns: defineTable({
+    starts: v.array(v.number()),
+    retryAt: v.number(),
+    last: v.optional(receipt),
+  }),
   onCall: defineTable({
     sid: v.optional(v.string()),
     snapshot: incident,

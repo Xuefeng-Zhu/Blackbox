@@ -6,6 +6,8 @@ Investigate a production error alongside the AI-assisted change that may have ca
 
 Choose **Try on-call → Answer** to hear a browser briefing. Select **Start recording**, ask a question and stop. Review or edit the AssemblyAI transcript and choose **Ask Luna** to hear the answer. Ask a follow-up or hang up to explore the cited evidence. The microphone next to the text field opens voice input directly. **Transcribe sample** runs the original clip through the same browser recorder and live services without microphone access.
 
+Choose **Compare inputs → Run in Daytona** to test a proposed checkout handler. Convex fetches the same coupon module by full commit, checks its SHA-256 digest, then runs the original and candidate on three $12 inputs in a temporary sandbox with outbound networking blocked. The handler catches the expected exception and asks for another code. It never changes Orbit or sends a payment. Ask Luna what the six checks establish, or export the comparison with the report.
+
 Choose **AI decisions** to replay four Claude Code actions from the public [orbit-billing repository](https://github.com/ffelten/orbit-billing). The test expects an exception for an unknown coupon. Ask GPT-6 Luna “Why did the tests pass if Sentry caught an error?” from any step. The report includes the reviewed actions and recorded answers and excludes your conversation.
 
 The replay uses session 0 of Entire checkpoint `d6c619d8c184`. Its four records are numbered by line in `transcript.jsonl`. To verify the summaries locally, run `node --experimental-strip-types scripts/verify-replay.mjs /path/to/orbit-billing` with the source commit and the full `entire/checkpoints/v1` history available locally. Only summaries are included in the demo and its model context. This reads an existing public checkpoint and does not create a session in your Entire account.
@@ -17,6 +19,8 @@ The replay uses reviewed test fields in `lib/publicRun.ts` and a PCM copy of the
 ## Hosted demo
 
 Vercel builds the frontend from `main`. Only the production build for this project's verified Vercel domain gets the public browser settings in `next.config.ts`. The team workspace uses WorkOS PKCE and a same-origin Next.js route. Secure, HttpOnly session cookies keep the refresh token out of JavaScript. Convex validates the access token and checks team roles. Use only test data with this staging organization.
+
+For sandbox replay, configure `DAYTONA_API_KEY` only on Convex using a dedicated Daytona project with `read:sandboxes`, `write:sandboxes` and `delete:sandboxes`. Remove the key to disable launches. No browser credentials, visitor code or team data go to the sandbox. Blackbox deletes it after execution and sets a 120-second deletion fallback. Each deployment shares successful results for 10 minutes, serializes launches and limits attempts to 24 per rolling day and 300 per rolling 30 days. The latest verified result remains available with its timestamp for viewing, export and Luna citations.
 
 To enable live questions on `/demo`, set `PUBLIC_DEMO_QA=enabled` and `OPENAI_API_KEY` on the Convex deployment. Remove the flag to disable public inference while keeping recorded answers available. The action sends the reviewed evidence, the question (up to 500 characters) and the previous question to OpenAI with `store: false`. Avoid entering private details. The page keeps up to eight exchanges in memory until cleared or reloaded.
 

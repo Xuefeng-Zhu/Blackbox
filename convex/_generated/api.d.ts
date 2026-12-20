@@ -9,6 +9,7 @@
  */
 
 import type * as callState from "../callState.js";
+import type * as daytona from "../daytona.js";
 import type * as demoAsk from "../demoAsk.js";
 import type * as demoQuota from "../demoQuota.js";
 import type * as demoVoice from "../demoVoice.js";
@@ -17,6 +18,7 @@ import type * as incidents from "../incidents.js";
 import type * as investigate from "../investigate.js";
 import type * as permissions from "../permissions.js";
 import type * as phone from "../phone.js";
+import type * as replays from "../replays.js";
 import type * as voice from "../voice.js";
 
 import type {
@@ -27,6 +29,7 @@ import type {
 
 declare const fullApi: ApiFromModules<{
   callState: typeof callState;
+  daytona: typeof daytona;
   demoAsk: typeof demoAsk;
   demoQuota: typeof demoQuota;
   demoVoice: typeof demoVoice;
@@ -35,6 +38,7 @@ declare const fullApi: ApiFromModules<{
   investigate: typeof investigate;
   permissions: typeof permissions;
   phone: typeof phone;
+  replays: typeof replays;
   voice: typeof voice;
 }>;
 

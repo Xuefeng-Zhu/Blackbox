@@ -14,10 +14,11 @@
     "test": "node --experimental-strip-types --test tests/*.test.mjs",
     "connect:local": "node scripts/connect.mjs",
     "check:local": "node scripts/connect.mjs --check",
-    "test:services": "vitest run tests/services.test.ts tests/session.test.ts tests/oncall.test.ts",
+    "test:services": "vitest run tests/services.test.ts tests/session.test.ts tests/oncall.test.ts tests/daytona.test.ts",
     "prepare:live": "node --experimental-strip-types scripts/prepare-live.mjs"
   },
   "dependencies": {
+    "@daytona/sdk": "^2.17.0",
     "@workos-inc/authkit-react": "^0.16.3",
     "assemblyai": "^4.44.1",
     "convex": "^1.51.2",

@@ -1,0 +1,109 @@
+.card {
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  padding: clamp(14px, 2vw, 20px);
+  margin: 20px 0;
+}
+.header,
+.header button,
+.passed {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.header {
+  flex-wrap: wrap;
+  justify-content: space-between;
+  margin-bottom: 10px;
+}
+.header h3 {
+  font-size: 18px;
+  letter-spacing: -0.035em;
+}
+.header button {
+  padding: 10px 14px;
+  border-radius: 8px;
+  background: #212125;
+  color: white;
+  font-size: 14px;
+  font-weight: 550;
+}
+.header button:hover {
+  background: #39393f;
+}
+.header button:disabled {
+  opacity: 0.65;
+  cursor: wait;
+}
+.header svg {
+  color: #ff8b4b;
+}
+.card p a {
+  display: inline;
+  text-decoration: underline;
+}
+.card small {
+  display: block;
+  margin-top: 10px;
+  color: var(--gray);
+  line-height: 1.5;
+}
+.card .failure {
+  color: #9c3714;
+}
+.passed {
+  color: #146347;
+  font-weight: 600;
+  margin: 18px 0 8px;
+  font-size: 14px;
+}
+.card table {
+  width: 100%;
+  border-collapse: collapse;
+  text-align: left;
+  font-size: 14px;
+}
+.card th,
+.card td {
+  border-bottom: 1px solid var(--line);
+  padding: 9px 8px 9px 0;
+}
+.card tbody th {
+  font:
+    12px/1.5 var(--mono),
+    monospace;
+}
+.card thead {
+  font-size: 12px;
+  color: var(--gray);
+}
+@media (max-width: 610px) {
+  .card thead {
+    position: absolute;
+    clip-path: inset(50%);
+  }
+  .card tr {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 4px;
+  }
+  .card tbody th {
+    grid-column: 1/-1;
+    border: 0;
+    padding-bottom: 0;
+    font-weight: 600;
+  }
+  .card td {
+    font-size: 13px;
+  }
+  .card td::before {
+    display: block;
+    margin-bottom: 3px;
+    color: var(--gray);
+    font-size: 11px;
+    content: "Original";
+  }
+  .card td:last-child::before {
+    content: "Candidate";
+  }
+}
