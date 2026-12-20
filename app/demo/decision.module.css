@@ -7,6 +7,11 @@
   border-radius: 8px;
   overflow: hidden;
 }
+/* Neutral variant beside the checkpoint card (Demo Changes tab): no outer
+   margin, so both tops align. */
+.player.flush {
+  margin-block: 0;
+}
 .track {
   display: grid;
   grid-template-columns: repeat(4, minmax(0, 1fr));

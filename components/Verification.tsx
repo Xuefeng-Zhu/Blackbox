@@ -25,6 +25,7 @@ import {
   CollapsibleTrigger,
 } from "@/components/ui/collapsible";
 import styles from "@/app/demo/daytona.module.css";
+import evidence from "@/app/demo/evidence.module.css";
 export { verificationReport } from "@/lib/verification";
 
 type Row = Receipt["results"][number];
@@ -236,8 +237,24 @@ export function Verification({
   );
 }
 
-// Demo sandbox card: the actual result first, the method and generated code
-// one click away. Generate and test lives in the Investigation panel only.
+// The backend's offline fallback names the sandbox vendor; the Demo tab
+// states the same fact in functional terms. Other messages pass through
+// (vendor names replaced). Team and the guided pages show the original.
+export const offlineFallback =
+  "Daytona is offline. The recorded results are still available.";
+export const neutralFailure = (failure: string, previous: boolean) =>
+  failure === offlineFallback
+    ? "The sandbox is offline." +
+      (previous
+        ? " The previous result is shown below."
+        : " The recorded inputs remain in the Inputs tab.")
+    : failure
+        .replace(/^Daytona\b/, "The sandbox")
+        .replace(/\bDaytona\b/g, "the sandbox");
+// Demo sandbox card: the actual result first, then the method and generated
+// code, open by default (collapsible; the choice lasts while the case is
+// shown, since the tab panels stay mounted). Generate and test lives in the
+// Investigation panel only.
 export function VerificationCard({
   run,
   pending,
@@ -269,7 +286,7 @@ export function VerificationCard({
       ? "Shared result"
       : "New run";
   const title = pending
-    ? "Verifying in Daytona…"
+    ? "Verifying in the sandbox…"
     : r
       ? "Sandbox checks passed"
       : failure
@@ -279,13 +296,13 @@ export function VerificationCard({
     <Card
       id="ev-daytona"
       role="region"
-      aria-label="Daytona verification"
+      aria-label="Sandbox verification"
       className="scroll-mt-4 [overflow-wrap:anywhere]"
     >
       <CardHeader className="flex-row flex-wrap items-start justify-between gap-x-3 gap-y-2 space-y-0">
         <div className="min-w-0">
           <CardDescription className="bb-eyebrow">
-            Daytona · {engine}
+            Isolated sandbox · {engine}
           </CardDescription>
           <CardTitle asChild>
             <h2>{title}</h2>
@@ -293,12 +310,12 @@ export function VerificationCard({
         </div>
         {r && <Badge variant="muted">{status}</Badge>}
       </CardHeader>
-      <CardContent className="pt-1">
+      <CardContent className={cn("pt-1", evidence.cols)}>
         <div role="status" className="min-w-0 text-sm">
           {pending && (
             <p>
               Checking the source, generating a test and running three inputs in
-              Daytona…
+              the sandbox…
             </p>
           )}
           {failure && (
@@ -306,7 +323,7 @@ export function VerificationCard({
               <CircleAlert size={16} aria-hidden className="mt-0.5 shrink-0" />
               <span className="min-w-0">
                 {r ? "Latest attempt: " : ""}
-                {failure}
+                {neutralFailure(failure, !!r)}
               </span>
             </p>
           )}
@@ -347,91 +364,81 @@ export function VerificationCard({
             </>
           )}
         </div>
-        <Collapsible className="mt-3.5 border-t pt-2">
-          <CollapsibleTrigger asChild>
-            <Button
-              variant="ghost"
-              size="sm"
-              className="group -ml-2 h-auto min-h-8 whitespace-normal text-left text-sm font-semibold"
-            >
-              <ChevronRight
-                aria-hidden
-                data-icon="inline-start"
-                className="transition-transform group-data-[state=open]:rotate-90"
-              />
-              {d
-                ? "Method, model and generated code"
-                : "How the sandbox test works"}
-            </Button>
-          </CollapsibleTrigger>
-          <CollapsibleContent className="text-sm leading-relaxed [&_a]:underline [&_a]:underline-offset-2">
-            <p className="mt-1.5">
-              <code>{target.repo}</code> ·{" "}
-              {target.href ? (
-                <a href={target.href} target="_blank" rel="noreferrer">
-                  {target.frame} L{target.line}
-                </a>
-              ) : (
+        <div className="min-w-0">
+          <Collapsible defaultOpen className="rounded-lg border px-3 py-1.5">
+            <CollapsibleTrigger asChild>
+              <Button
+                variant="ghost"
+                size="sm"
+                className="group -ml-2 h-auto min-h-8 whitespace-normal text-left text-sm font-semibold"
+              >
+                <ChevronRight
+                  aria-hidden
+                  data-icon="inline-start"
+                  className="transition-transform group-data-[state=open]:rotate-90"
+                />
+                {d ? "Method and generated code" : "How the sandbox test works"}
+              </Button>
+            </CollapsibleTrigger>
+            <CollapsibleContent className="pb-1.5 text-sm leading-relaxed [&_a]:underline [&_a]:underline-offset-2">
+              <p className="mt-1.5">
+                <code>{target.repo}</code> ·{" "}
+                {target.href ? (
+                  <a href={target.href} target="_blank" rel="noreferrer">
+                    {target.frame} L{target.line}
+                  </a>
+                ) : (
+                  <>
+                    {target.frame} L{target.line}
+                  </>
+                )}
+              </p>
+              <p className="mt-2">{method}</p>
+              {r && d && kind && (
                 <>
-                  {target.frame} L{target.line}
+                  <p className="bb-note mt-2">
+                    {d.observed
+                      ? "Controlled incident input"
+                      : "Inferred input · Original arguments unknown"}{" "}
+                    ·{" "}
+                    {http
+                      ? kind.runtime
+                      : kind.runtime.replace(/ \(incident HTTP [^)]*\)/, "")}
+                  </p>
+                  <CodeBlock
+                    summary={"Candidate validation · " + kind.language}
+                    code={d.candidate}
+                  />
+                  <CodeBlock
+                    summary={kind.testLabel}
+                    note={kind.private ? kind.usage : undefined}
+                    code={d.tests}
+                  />
                 </>
               )}
-            </p>
-            <p className="mt-2">{method}</p>
-            {r && d && kind && (
-              <>
-                <p className="bb-note mt-2">
-                  {d.observed
-                    ? "Controlled incident input"
-                    : "Inferred input · Original arguments unknown"}{" "}
-                  · {d.model} ·{" "}
-                  {http
-                    ? kind.runtime
-                    : kind.runtime.replace(/ \(incident HTTP [^)]*\)/, "")}
-                </p>
-                <CodeBlock
-                  summary={"Candidate validation · " + kind.language}
-                  code={d.candidate}
-                />
-                <CodeBlock
-                  summary={kind.testLabel}
-                  note={kind.private ? kind.usage : undefined}
-                  code={d.tests}
-                />
-              </>
-            )}
-          </CollapsibleContent>
-        </Collapsible>
-        <small className="bb-note mt-2 block">{note}</small>
+            </CollapsibleContent>
+          </Collapsible>
+          <p className="bb-note mt-2.5">{note}</p>
+        </div>
       </CardContent>
     </Card>
   );
 }
 
-// Recorded or known inputs. Open until a sandbox result shows the same
-// inputs, then collapsed but kept (citations scroll to its id).
+// Recorded or known inputs, shown in full (the Inputs tab).
 export function InputsCard({
   id,
   source,
   title,
   rows,
   note,
-  collapsed,
 }: {
   id: string;
   source: string;
   title: string;
   rows: { key: string; label: ReactNode; outcome: string; incident: boolean }[];
   note: string;
-  collapsed: boolean;
 }) {
-  // Follows `collapsed` when a result arrives or goes; the user may toggle.
-  const [open, setOpen] = useState(!collapsed);
-  const [was, setWas] = useState(collapsed);
-  if (was !== collapsed) {
-    setWas(collapsed);
-    setOpen(!collapsed);
-  }
   return (
     <Card
       id={id}
@@ -439,62 +446,34 @@ export function InputsCard({
       aria-label={title}
       className="scroll-mt-4 [overflow-wrap:anywhere]"
     >
-      <Collapsible open={open} onOpenChange={setOpen}>
-        <CardHeader
-          className={cn(
-            "flex-row items-start justify-between gap-3 space-y-0",
-            !open && "pb-5",
-          )}
-        >
-          <div className="min-w-0">
-            <CardDescription className="bb-eyebrow">{source}</CardDescription>
-            <CardTitle asChild>
-              <h2>{title}</h2>
-            </CardTitle>
-          </div>
-          <CollapsibleTrigger asChild>
-            <Button
-              variant="outline"
-              size="sm"
-              className="shrink-0 shadow-none"
+      <CardHeader className="space-y-0">
+        <CardDescription className="bb-eyebrow">{source}</CardDescription>
+        <CardTitle asChild>
+          <h2>{title}</h2>
+        </CardTitle>
+      </CardHeader>
+      <CardContent className={cn("pt-3", evidence.cols)}>
+        <ul className="min-w-0 divide-y border-y text-sm">
+          {rows.map((row) => (
+            <li
+              key={row.key}
+              className="flex flex-wrap items-baseline justify-between gap-x-4 gap-y-1 py-2.5"
             >
-              {open ? "Hide" : "Show"}
-              <span className="sr-only"> {title.toLowerCase()}</span>
-              <ChevronDown
-                aria-hidden
-                data-icon="inline-end"
-                className={cn("transition-transform", open && "rotate-180")}
-              />
-            </Button>
-          </CollapsibleTrigger>
-        </CardHeader>
-        <CollapsibleContent>
-          <CardContent className="pt-3">
-            <ul className="divide-y border-t text-sm">
-              {rows.map((row) => (
-                <li
-                  key={row.key}
-                  className="flex flex-wrap items-baseline justify-between gap-x-4 gap-y-1 py-2.5"
-                >
-                  <div className="min-w-0 font-medium">{row.label}</div>
-                  <span
-                    className={cn(
-                      "min-w-0 font-mono text-[13px] font-semibold",
-                      row.incident && "text-status-open",
-                    )}
-                  >
-                    {row.outcome}
-                    {row.incident && (
-                      <span className="sr-only"> (incident)</span>
-                    )}
-                  </span>
-                </li>
-              ))}
-            </ul>
-            <p className="bb-note mt-2 leading-relaxed">{note}</p>
-          </CardContent>
-        </CollapsibleContent>
-      </Collapsible>
+              <div className="min-w-0 font-medium">{row.label}</div>
+              <span
+                className={cn(
+                  "min-w-0 font-mono text-[13px] font-semibold",
+                  row.incident && "text-status-open",
+                )}
+              >
+                {row.outcome}
+                {row.incident && <span className="sr-only"> (incident)</span>}
+              </span>
+            </li>
+          ))}
+        </ul>
+        <p className="bb-note min-w-0 leading-relaxed">{note}</p>
+      </CardContent>
     </Card>
   );
 }

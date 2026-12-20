@@ -13,7 +13,7 @@
 - **Auth:** WorkOS (team mode only)
 - **AI models:** assemblyai-stt-3-7-realtime-agent, assemblyai-tts-1-1, gpt-6-luna, universal-3-pro and universal-2 (recorded audio)
 - **Started:** 2026-12-19T22:33:32Z
-- **Last updated:** 2026-12-20T08:58:23Z
+- **Last updated:** 2026-12-20T09:20:42Z
 
 ## Partner evidence
 
@@ -112,8 +112,13 @@ Verified assignment, mitigation, resolution and reopening across two guest tabs.
 Signed in with WorkOS locally and switched between the two team incidents. Signing out returned to the public homepage. All 123 automated tests and the production build passed.
 Fixed a desktop layout that squeezed the first incident title into 12 lines. Checked all three titles at 13 viewport widths from 320 to 1920 pixels and added a regression check (`components/landing/landing.module.css`, `tests/route.test.ts`).
 
-### 2026-12-20 - working tree
+### 2026-12-20 - 7e860cf
 Added 100 controlled Sentry repeats to each of three incidents. Each issue now has 101 events. The chart separates the original from the repeat run and publishes only dates and aggregated counts for the repeats (`lib/demoVolume.json`, `components/DemoVolume.tsx`).
 Deployed the updated Q&A action to Convex. Asked GPT-6 Luna about all three issues and verified the counts and peak rate against Sentry. The repeats measure test activity only (`convex/demoAsk.ts`, `tests/demoVolume.test.ts`).
 Added WorkOS sign-in to the homepage, moved incident switching to the sidebar and kept room invitations separate from public case links. Verified sign-in, sign-out and sharing in Chrome (`app/home.tsx`, `components/CaseLink.tsx`).
 Aligned the incident timeline and evidence panels. The Daytona receipt now compares the failure with the proposed result and shows whether both control inputs stayed unchanged. Checked all three receipts on desktop and mobile (`components/DemoMode.tsx`, `components/Verification.tsx`).
+
+### 2026-12-20 - working tree
+Organized the demo evidence into Error, Changes, Inputs and Verification tabs. Removed vendor names from this section while keeping the source links and sandbox results (`components/DemoMode.tsx`, `components/Verification.tsx`).
+Full receipt opens Verification with the method visible and separate controls for the candidate and its test. Question citations select the relevant tab, including separate destinations for inputs and sandbox results (`components/CaseKit.tsx`, `tests/evidenceTabs.test.ts`).
+Checked arrow keys, Home and End in Chrome. Tested all four panels for three incidents at six viewport widths from 320 to 1440 pixels. The default coupon view at 375 pixels went from 2020 to 653 pixels tall.

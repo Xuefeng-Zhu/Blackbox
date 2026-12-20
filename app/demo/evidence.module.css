@@ -1,0 +1,36 @@
+/* Demo "Evidence and verification" tabs. Each panel is a size container, so
+   interior columns appear only when the panel itself (not the viewport) has
+   room, with or without the incident sidebar. */
+.panel {
+  container-type: inline-size;
+}
+.cols {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 18px;
+  align-items: start;
+}
+@container (min-width: 720px) {
+  .cols {
+    grid-template-columns: minmax(0, 1.2fr) minmax(0, 1fr);
+    gap: 24px;
+  }
+}
+/* Narrow cards (phones): badges go below their text instead of squeezing a
+   checkpoint id or splitting a file path. Desktop keeps them inline. */
+@container (max-width: 479px) {
+  .stack [data-slot="card-header"] {
+    flex-direction: column;
+    gap: 8px;
+  }
+  .stack :global(.bb-files) > * {
+    flex-wrap: wrap;
+    row-gap: 4px;
+  }
+  .stack :global(.bb-files) > * > span {
+    flex: 1 1 calc(100% - 24px);
+  }
+  .stack :global(.bb-files) > * > [data-slot="badge"] {
+    margin-left: 24px;
+  }
+}

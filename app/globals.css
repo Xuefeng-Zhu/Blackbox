@@ -399,17 +399,6 @@
       grid-template-columns: minmax(0, 1fr);
     }
   }
-  /* Demo "Evidence and verification" grid (a later sibling of the split)
-     reuses the split's tracks, so both rows share column edges and gutter.
-     Team's .ws-grid has no .ws-split before it and keeps its own columns. */
-  .ws-split ~ * > .ws-grid {
-    grid-template-columns: minmax(0, 1.44fr) minmax(408px, 1fr);
-  }
-  @media (max-width: 900px) {
-    .ws-split ~ * > .ws-grid {
-      grid-template-columns: minmax(0, 1fr);
-    }
-  }
   @media (max-width: 650px) {
     .ws-split,
     .ws-grid,
@@ -1038,15 +1027,9 @@
   .ql-main .ws-split {
     grid-template-columns: minmax(0, 1.44fr) minmax(340px, 1fr);
   }
-  .ql-main .ws-split ~ * > .ws-grid {
-    grid-template-columns: minmax(0, 1.44fr) minmax(340px, 1fr);
-  }
   @container (max-width: 780px) {
     .ql-main .ws-split,
     .ql-main .ws-grid {
-      grid-template-columns: minmax(0, 1fr);
-    }
-    .ql-main .ws-split ~ * > .ws-grid {
       grid-template-columns: minmax(0, 1fr);
     }
   }

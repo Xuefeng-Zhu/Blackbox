@@ -34,8 +34,24 @@ const anchors: Record<string, string> = {
   "[Daytona]": "ev-daytona",
 };
 const byStep = ["ev-sentry", "ev-entire", "luna-qa", "ev-inputs", "ev-daytona"];
+// Demo Details shows its evidence in tabs. It listens for this event, selects
+// the tab holding the target id and cancels the event; it then scrolls the
+// section (tab bar visible) and focuses the target itself.
+export const revealEvidence = "bb:reveal-evidence";
+export type EvidenceTab = "error" | "changes" | "inputs" | "verification";
+export const evidenceTabs: Record<string, EvidenceTab> = {
+  "ev-sentry": "error",
+  "ev-entire": "changes",
+  "ev-inputs": "inputs",
+  "ev-daytona": "verification",
+};
 export function goToEvidence(n: number, citation?: string) {
   const id = (citation && anchors[citation]) || byStep[n] || "";
+  const reveal = new CustomEvent(revealEvidence, {
+    detail: id,
+    cancelable: true,
+  });
+  if (!window.dispatchEvent(reveal)) return;
   // Team cases have no inputs card; fall back to the sandbox receipt.
   (
     document.getElementById(id) ?? document.getElementById("ev-daytona")

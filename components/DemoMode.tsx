@@ -82,7 +82,15 @@ import {
   useDemoRoom,
   type DemoMenu,
 } from "./DemoTriage";
-import { EvidenceCard, MetaRow, goToEvidence, utcDate } from "./CaseKit";
+import {
+  EvidenceCard,
+  MetaRow,
+  evidenceTabs,
+  goToEvidence,
+  revealEvidence,
+  utcDate,
+  type EvidenceTab,
+} from "./CaseKit";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
@@ -98,6 +106,9 @@ import {
   InputGroupInput,
 } from "@/components/ui/input-group";
 import { InputsCard, VerificationCard } from "./Verification";
+import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
+import evidence from "@/app/demo/evidence.module.css";
+import { cn } from "@/lib/utils";
 
 // BB-CLOCK voice copy. Synthetic evidence only.
 const clockScope: ChatScope = {
@@ -732,16 +743,51 @@ function Investigation({
     </Card>
   );
 }
-// Below the fold. Left: the original Sentry event and the source behind it.
-// Right: the actual sandbox result first; method, generated code and the
-// recorded inputs stay one click away. Generate and test lives above only.
-function Details({ c, sandbox }: { c: DemoCase; sandbox: Sandbox }) {
+// Below the fold: one tabbed section. Error (default), Changes, Inputs and
+// Verification; only the selected panel is visible. Panels stay mounted so
+// their ids and local state survive tab switches; citations and Full receipt
+// select the tab through revealEvidence (goToEvidence). Functional wording
+// only: no vendor names in this section. Generate and test lives above only.
+export function Details({ c, sandbox }: { c: DemoCase; sandbox: Sandbox }) {
   const inputs = recordedInputs(c.id);
   const link = sourceUrl(c);
   const ts = c.language === "TypeScript";
   const volume = caseVolume(c.id);
   const stats = volumeStats(volume);
   const others = (c.files ?? []).filter((f) => f !== c.frame);
+  const replay = c.id === "coupon";
+  // File paths may wrap after a slash, never mid-name, in narrow cards.
+  const path = (f: string) =>
+    f
+      .split("/")
+      .flatMap((part, i, all) =>
+        i < all.length - 1 ? [part + "/", <wbr key={i} />] : [part],
+      );
+  // CaseView is keyed by case, so the tab resets to Error on case change.
+  const [tab, setTab] = useState<EvidenceTab>("error");
+  const [jump, setJump] = useState<{ id: string; n: number } | null>(null);
+  const section = useRef<HTMLElement>(null);
+  useEffect(() => {
+    const reveal = (e: Event) => {
+      const id = (e as CustomEvent<string>).detail;
+      const target = evidenceTabs[id];
+      if (!target) return;
+      e.preventDefault();
+      setTab(target);
+      setJump((j) => ({ id, n: (j?.n ?? 0) + 1 }));
+    };
+    window.addEventListener(revealEvidence, reveal);
+    return () => window.removeEventListener(revealEvidence, reveal);
+  }, []);
+  // After the panel is shown: tab bar into view, focus on the cited card.
+  useEffect(() => {
+    if (!jump) return;
+    section.current?.scrollIntoView({ behavior: "smooth", block: "start" });
+    const el = document.getElementById(jump.id);
+    if (!el) return;
+    if (!el.hasAttribute("tabindex")) el.setAttribute("tabindex", "-1");
+    el.focus({ preventScroll: true });
+  }, [jump]);
   const reason =
     c.id === "coupon" ? (
       <>
@@ -759,243 +805,227 @@ function Details({ c, sandbox }: { c: DemoCase; sandbox: Sandbox }) {
         period is shorter than one whole day.
       </>
     );
+  const panel = cn(evidence.panel, "data-[state=inactive]:hidden");
+  const trigger =
+    "flex-1 px-1.5 max-[379px]:text-[13px] min-[480px]:flex-none min-[480px]:px-3";
   return (
-    <div className="pb-2">
-      <h2 className="bb-h2 mt-2.5 text-xl">Evidence and verification</h2>
-      <div className="ws-grid mt-3">
-        <div className="ws-col">
+    <section
+      ref={section}
+      aria-labelledby="evidence-title"
+      className="scroll-mt-4 pb-2"
+    >
+      <h2 id="evidence-title" className="bb-h2 mt-2.5 text-xl">
+        Evidence and verification
+      </h2>
+      <Tabs
+        value={tab}
+        onValueChange={(v) => setTab(v as EvidenceTab)}
+        className="mt-2"
+      >
+        <TabsList aria-labelledby="evidence-title">
+          <TabsTrigger value="error" className={trigger}>
+            Error
+          </TabsTrigger>
+          <TabsTrigger value="changes" className={trigger}>
+            Changes
+          </TabsTrigger>
+          <TabsTrigger value="inputs" className={trigger}>
+            Inputs
+          </TabsTrigger>
+          <TabsTrigger value="verification" className={trigger}>
+            Verification
+          </TabsTrigger>
+        </TabsList>
+        <TabsContent value="error" forceMount className={panel}>
           <EvidenceCard
             id="ev-sentry"
-            source="Sentry · original event"
+            source="Original error event"
             title={c.error}
           >
-            <div className="bb-trace mb-4 mt-3">
-              <div className="bb-trace-title">
-                <span className="min-w-0 [overflow-wrap:anywhere]">
-                  <FileCode2 size={17} aria-hidden />
-                  {c.frame}
-                </span>
-                {link ? (
-                  <a
-                    href={link + "#L" + c.line}
-                    target="_blank"
-                    rel="noreferrer"
-                  >
-                    L{c.line} <ArrowUpRight size={15} aria-hidden />
-                  </a>
-                ) : (
-                  <span>
-                    {c.method} · L{c.line}
+            <div className={cn("mt-3", evidence.cols)}>
+              <div className="bb-trace my-0">
+                <div className="bb-trace-title">
+                  <span className="min-w-0 [overflow-wrap:anywhere]">
+                    <FileCode2 size={17} aria-hidden />
+                    {c.frame}
                   </span>
-                )}
-              </div>
-              {c.id === "coupon" && (
-                <pre>
-                  <span>
-                    <em>20</em>percent_off = _PERCENT_OFF.get(code)
-                  </span>
-                  <span>
-                    <em>21</em>if percent_off is None:
-                  </span>
-                  <span>
-                    <em>22</em>
-                    {'    msg = f"unknown coupon code: {code!r}"'}
-                  </span>
-                  <span className="bb-raised">
-                    <em>23</em>
-                    {"    "}raise UnknownCouponError(msg)
-                  </span>
-                </pre>
-              )}
-              <div className="bb-exception">
-                <CircleAlert size={18} aria-hidden />
-                <span className="min-w-0 [overflow-wrap:anywhere]">
-                  {c.message}
-                </span>
-              </div>
-            </div>
-            <dl className="grid grid-cols-[auto_minmax(0,1fr)] gap-x-4 gap-y-2.5 text-sm leading-normal">
-              <dt className="font-semibold">Events</dt>
-              <dd className="min-w-0">
-                {volumeBrief(volume)}
-                {stats.repeats ? " · " + stats.total + " in this issue" : ""}
-                <span className="mt-0.5 block text-[13px] text-foreground/75">
-                  {volume && stats.repeats
-                    ? "This trace is the original. Repeats arrived on " +
-                      dayLabel(volume.date) +
-                      ", all within " +
-                      relative(stats.within).slice(1) +
-                      " of the first; only that date and relative times are public. "
-                    : ""}
-                  Test events, not customer traffic.
-                  {c.dateOnly ? " Only the original event date is public." : ""}
-                </span>
-              </dd>
-              <dt className="font-semibold">Why</dt>
-              <dd className="min-w-0">{reason}</dd>
-            </dl>
-          </EvidenceCard>
-          {c.source === "entire" ? (
-            <EvidenceCard
-              id="ev-entire"
-              source="Entire · checkpoint"
-              title={"Checkpoint " + c.checkpoint}
-              aside={
-                c.matched && (
-                  <Badge variant="success">
-                    <Check aria-hidden /> Release matches
-                  </Badge>
-                )
-              }
-            >
-              <p>
-                {c.agent ? c.agent + " · " : ""}Commit{" "}
-                <a
-                  href={repository + "/commit/" + c.commit}
-                  target="_blank"
-                  rel="noreferrer"
-                >
-                  <code>{c.commit?.slice(0, 12)}</code>
-                </a>{" "}
-                matches all 40 characters of the Sentry release. A match alone
-                cannot prove the change caused the error.
-              </p>
-              {link && (
-                <div className="bb-files">
-                  <a
-                    href={link + "#L" + c.line}
-                    target="_blank"
-                    rel="noreferrer"
-                  >
-                    <FileCode2 size={15} aria-hidden />
-                    <span>{c.frame}</span>
-                    <Badge variant="brand">Error site · L{c.line}</Badge>
-                  </a>
-                </div>
-              )}
-              {others.length > 0 && (
-                <Collapsible key={c.id} className="mt-2">
-                  <CollapsibleTrigger asChild>
-                    <Button
-                      type="button"
-                      variant="ghost"
-                      size="sm"
-                      className="group -ml-2 h-auto min-h-8 whitespace-normal text-left text-sm"
+                  {link ? (
+                    <a
+                      href={link + "#L" + c.line}
+                      target="_blank"
+                      rel="noreferrer"
                     >
-                      <ChevronRight
-                        aria-hidden
-                        data-icon="inline-start"
-                        className="transition-transform group-data-[state=open]:rotate-90"
-                      />
-                      {others.length} other changed{" "}
-                      {others.length === 1 ? "file" : "files"} in this
-                      checkpoint
-                    </Button>
-                  </CollapsibleTrigger>
-                  <CollapsibleContent>
-                    <div className="bb-files mt-1">
-                      {others.map((f) => (
+                      L{c.line} <ArrowUpRight size={15} aria-hidden />
+                    </a>
+                  ) : (
+                    <span>
+                      {c.method} · L{c.line}
+                    </span>
+                  )}
+                </div>
+                {c.id === "coupon" && (
+                  <pre>
+                    <span>
+                      <em>20</em>percent_off = _PERCENT_OFF.get(code)
+                    </span>
+                    <span>
+                      <em>21</em>if percent_off is None:
+                    </span>
+                    <span>
+                      <em>22</em>
+                      {'    msg = f"unknown coupon code: {code!r}"'}
+                    </span>
+                    <span className="bb-raised">
+                      <em>23</em>
+                      {"    "}raise UnknownCouponError(msg)
+                    </span>
+                  </pre>
+                )}
+                <div className="bb-exception">
+                  <CircleAlert size={18} aria-hidden />
+                  <span className="min-w-0 [overflow-wrap:anywhere]">
+                    {c.message}
+                  </span>
+                </div>
+              </div>
+              <dl className="grid min-w-0 grid-cols-[auto_minmax(0,1fr)] gap-x-4 gap-y-2.5 text-sm leading-normal">
+                <dt className="font-semibold">Events</dt>
+                <dd className="min-w-0">
+                  {volumeBrief(volume)}
+                  {stats.repeats ? " · " + stats.total + " in this issue" : ""}
+                  <span className="mt-0.5 block text-[13px] text-foreground/75">
+                    {volume && stats.repeats
+                      ? "This trace is the original. Repeats arrived on " +
+                        dayLabel(volume.date) +
+                        ", all within " +
+                        relative(stats.within).slice(1) +
+                        " of the first; only that date and relative times are public. "
+                      : ""}
+                    Test events, not customer traffic.
+                    {c.dateOnly
+                      ? " Only the original event date is public."
+                      : ""}
+                  </span>
+                </dd>
+                <dt className="font-semibold">Why</dt>
+                <dd className="min-w-0">{reason}</dd>
+              </dl>
+            </div>
+          </EvidenceCard>
+        </TabsContent>
+        <TabsContent value="changes" forceMount className={panel}>
+          <div className={cn(replay && evidence.cols)}>
+            {c.source === "entire" ? (
+              <EvidenceCard
+                id="ev-entire"
+                className={evidence.stack}
+                source="Release change · agent checkpoint"
+                title={"Checkpoint " + c.checkpoint}
+                aside={
+                  c.matched && (
+                    <Badge variant="success">
+                      <Check aria-hidden /> Commit matches release
+                    </Badge>
+                  )
+                }
+              >
+                <div className={cn(!replay && evidence.cols)}>
+                  <p className="min-w-0">
+                    Commit{" "}
+                    <a
+                      href={repository + "/commit/" + c.commit}
+                      target="_blank"
+                      rel="noreferrer"
+                    >
+                      <code>{c.commit?.slice(0, 12)}</code>
+                    </a>{" "}
+                    matches all 40 characters of the error event&apos;s release.
+                    A match alone cannot prove the change caused the error.
+                  </p>
+                  <div className="min-w-0">
+                    {link && (
+                      <div className="bb-files">
                         <a
-                          key={f}
-                          href={sourceUrl(c, f)}
+                          href={link + "#L" + c.line}
                           target="_blank"
                           rel="noreferrer"
                         >
                           <FileCode2 size={15} aria-hidden />
-                          <span>{f}</span>
+                          <span>{path(c.frame)}</span>
+                          <Badge variant="brand">Error site · L{c.line}</Badge>
                         </a>
-                      ))}
-                    </div>
-                  </CollapsibleContent>
-                </Collapsible>
-              )}
-            </EvidenceCard>
-          ) : (
-            <EvidenceCard
-              id="ev-entire"
-              source="Source · no Entire checkpoint"
-              title="Reviewed Git extract"
-            >
-              <div className="bb-files mt-3">
-                <div>
-                  <FileCode2 size={15} aria-hidden />
-                  <span>{c.frame} L204–205</span>
-                  <Badge variant="brand">Error site · L{c.line}</Badge>
+                      </div>
+                    )}
+                    {others.length > 0 && (
+                      <Collapsible className="mt-2">
+                        <CollapsibleTrigger asChild>
+                          <Button
+                            type="button"
+                            variant="ghost"
+                            size="sm"
+                            className="group -ml-2 h-auto min-h-8 whitespace-normal text-left text-sm"
+                          >
+                            <ChevronRight
+                              aria-hidden
+                              data-icon="inline-start"
+                              className="transition-transform group-data-[state=open]:rotate-90"
+                            />
+                            {others.length} other changed{" "}
+                            {others.length === 1 ? "file" : "files"} in this
+                            checkpoint
+                          </Button>
+                        </CollapsibleTrigger>
+                        <CollapsibleContent>
+                          <div className="bb-files mt-1">
+                            {others.map((f) => (
+                              <a
+                                key={f}
+                                href={sourceUrl(c, f)}
+                                target="_blank"
+                                rel="noreferrer"
+                              >
+                                <FileCode2 size={15} aria-hidden />
+                                <span>{f}</span>
+                              </a>
+                            ))}
+                          </div>
+                        </CollapsibleContent>
+                      </Collapsible>
+                    )}
+                  </div>
                 </div>
-              </div>
-              <p>
-                Two reviewed lines of Blackbox&apos;s clock display. The server
-                checks them by hash and sends them only to GPT-6 Luna and the
-                Daytona sandbox; they are not published or exported. No Entire
-                checkpoint exists, so no agent change is attributed.
-              </p>
-            </EvidenceCard>
-          )}
-          {c.id === "coupon" && <DecisionReplay />}
-        </div>
-        <div className="ws-col">
-          <VerificationCard
-            run={sandbox.run}
-            pending={sandbox.pending}
-            failure={sandbox.failure}
-            engine={ts ? "Node.js + Next.js route" : "Python sandbox"}
-            target={{
-              repo: ts ? "Blackbox" : demoRepo,
-              frame: c.frame,
-              line: c.line,
-              href: link && link + "#L" + c.line,
-            }}
-            method={
-              ts ? (
-                <>
-                  GPT-6 Luna proposes a display guard for <code>clock</code>{" "}
-                  from the known inputs. Daytona runs the original and candidate
-                  in Node.js with source maps, then through a Next.js route
-                  handler. Nothing is deployed.
-                </>
-              ) : (
-                <>
-                  GPT-6 Luna reads the Sentry frame and Entire checkpoint{" "}
-                  <code>{c.checkpoint}</code>, then proposes inputs and a
-                  validation rule for <code>{c.method}</code>. Daytona runs the
-                  original and candidate in an offline Python sandbox. Nothing
-                  is deployed.
-                </>
-              )
-            }
-            note="Run again reuses a result less than 10 minutes old."
-            context={
-              c.id === "period"
-                ? {
-                    incident: (
-                      <>
-                        <code>period_start</code> = <code>period_end</code>
-                      </>
-                    ),
-                    controls: (
-                      <>
-                        Values in cents, returned by <code>{c.method}</code>.
-                      </>
-                    ),
-                  }
-                : c.id === "clock"
-                  ? {
-                      incident: (
-                        <>
-                          Out-of-range timestamp{" "}
-                          <code>
-                            {String(Object.values(inputs[0].args)[0])}
-                          </code>
-                        </>
-                      ),
-                      dash: "A literal em dash, the text the candidate displays. Not missing data.",
-                    }
-                  : undefined
-            }
-          />
+              </EvidenceCard>
+            ) : (
+              <EvidenceCard
+                id="ev-entire"
+                className={evidence.stack}
+                source="Source · no agent checkpoint"
+                title="Reviewed Git extract"
+              >
+                <div className={evidence.cols}>
+                  <p className="min-w-0">
+                    Two reviewed lines of Blackbox&apos;s clock display. The
+                    server checks them by hash and sends them only to the model
+                    that proposes the candidate and to the isolated sandbox;
+                    they are not published or exported. No agent checkpoint
+                    exists, so no agent change is attributed.
+                  </p>
+                  <div className="bb-files min-w-0">
+                    <div>
+                      <FileCode2 size={15} aria-hidden />
+                      <span>{c.frame} L204–205</span>
+                      <Badge variant="brand">Error site · L{c.line}</Badge>
+                    </div>
+                  </div>
+                </div>
+              </EvidenceCard>
+            )}
+            {replay && <DecisionReplay neutral />}
+          </div>
+        </TabsContent>
+        <TabsContent value="inputs" forceMount className={panel}>
           <InputsCard
             id="ev-inputs"
-            collapsed={!!sandbox.run?.result.detail && !sandbox.pending}
             source={
               c.id === "coupon"
                 ? "Recorded inputs · $12.00 order"
@@ -1030,14 +1060,75 @@ function Details({ c, sandbox }: { c: DemoCase; sandbox: Sandbox }) {
             }))}
             note={
               c.id === "coupon"
-                ? "Only the invalid code reached Sentry. The other two are local comparison runs at the same revision."
+                ? "Only the invalid code raised the original error event. The other two are local comparison runs at the same revision."
                 : c.id === "clock"
                   ? "The first input is past the largest valid Date. The candidate must render — for it and leave both controls unchanged."
                   : "Identical start and end dates. Negative amounts would represent credits. No real payment took place."
             }
           />
-        </div>
-      </div>
-    </div>
+        </TabsContent>
+        <TabsContent value="verification" forceMount className={panel}>
+          <VerificationCard
+            run={sandbox.run}
+            pending={sandbox.pending}
+            failure={sandbox.failure}
+            engine={ts ? "Node.js + Next.js route" : "Python"}
+            target={{
+              repo: ts ? "Blackbox" : demoRepo,
+              frame: c.frame,
+              line: c.line,
+              href: link && link + "#L" + c.line,
+            }}
+            method={
+              ts ? (
+                <>
+                  A model proposes a display guard for <code>clock</code> from
+                  the known inputs. The sandbox runs the original and candidate
+                  in Node.js with source maps, then through a Next.js route
+                  handler. Nothing is deployed.
+                </>
+              ) : (
+                <>
+                  A model reads the error frame and checkpoint{" "}
+                  <code>{c.checkpoint}</code>, then proposes inputs and a
+                  validation rule for <code>{c.method}</code>. The sandbox runs
+                  the original and candidate in offline Python. Nothing is
+                  deployed.
+                </>
+              )
+            }
+            note="Run again reuses a result less than 10 minutes old."
+            context={
+              c.id === "period"
+                ? {
+                    incident: (
+                      <>
+                        <code>period_start</code> = <code>period_end</code>
+                      </>
+                    ),
+                    controls: (
+                      <>
+                        Values in cents, returned by <code>{c.method}</code>.
+                      </>
+                    ),
+                  }
+                : c.id === "clock"
+                  ? {
+                      incident: (
+                        <>
+                          Out-of-range timestamp{" "}
+                          <code>
+                            {String(Object.values(inputs[0].args)[0])}
+                          </code>
+                        </>
+                      ),
+                      dash: "A literal em dash, the text the candidate displays. Not missing data.",
+                    }
+                  : undefined
+            }
+          />
+        </TabsContent>
+      </Tabs>
+    </section>
   );
 }

@@ -4,6 +4,8 @@ import { createElement, type ReactElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import {
   InputsCard,
+  neutralFailure,
+  offlineFallback,
   ReceiptRows,
   Verification,
   VerificationCard,
@@ -69,7 +71,7 @@ const card = (
       run: { result: coupon, cached: true },
       pending: false,
       failure: "",
-      engine: "Python sandbox",
+      engine: "Python",
       target: {
         repo: "ffelten/orbit-billing",
         frame: "src/orbit/billing/coupons.py",
@@ -83,7 +85,7 @@ const card = (
   );
 
 describe("Demo verification card", () => {
-  test("a passing receipt shows the result first, then collapsed details", () => {
+  test("a passing receipt shows the result first, then the open method", () => {
     const out = card();
     const t = text(out);
     expect(out).toContain('id="ev-daytona"');
@@ -101,11 +103,77 @@ describe("Demo verification card", () => {
     // No table that could clip a column, no second Generate button.
     expect(out).not.toContain("<table");
     expect(out).not.toMatch(/<button[^>]*>[^<]*Generate and test/);
-    // Method, model and code stay collapsed.
-    expect(t).toContain("Method, model and generated code");
-    expect(out).toMatch(/aria-expanded="false"/);
+    // The method is open by default; each code block starts collapsed.
+    // No model or vendor name.
+    expect(t).toContain("Isolated sandbox · Python");
+    expect(t.indexOf("6 checks passed")).toBeLessThan(
+      t.indexOf("Method and generated code"),
+    );
+    expect(out).toMatch(
+      /aria-expanded="true"[^>]*>(<svg[\s\S]*?<\/svg>)?Method and generated code/,
+    );
+    expect(t).toContain("Method text");
+    expect(t).toContain("Candidate validation · Python");
+    expect(t).toContain("Generated Python test");
+    expect(out.match(/aria-expanded="false"/g)).toHaveLength(2);
+    expect(t).not.toContain("def candidate");
     expect(t).not.toContain("def test_incident");
-    expect(t).not.toContain("Method text");
+    expect(t).not.toMatch(/gpt|luna|daytona/i);
+  });
+  test("the method is open whether or not a receipt has loaded yet", () => {
+    // Same uncontrolled Collapsible in every state, never keyed, so a
+    // receipt that arrives later (or Full receipt navigation) keeps the
+    // user's choice; the panels stay mounted across tabs.
+    for (const out of [
+      card({ run: undefined }),
+      card({ pending: true }),
+      card(),
+    ])
+      expect(out).toMatch(
+        /<div data-state="open"[^>]*><button[^>]*aria-expanded="true"/,
+      );
+    const empty = text(card({ run: undefined }));
+    expect(empty).toContain("How the sandbox test works");
+    expect(empty).toContain("Method text");
+    // No result: no code blocks and no pass claim.
+    expect(empty).not.toMatch(/Candidate validation|Generated|checks passed/);
+    const pending = text(card({ pending: true }));
+    expect(pending).toContain("How the sandbox test works");
+    expect(pending).not.toMatch(/Candidate validation|checks passed/);
+    const src = readFileSync("components/Verification.tsx", "utf8");
+    expect(src).toContain(
+      '<Collapsible defaultOpen className="rounded-lg border px-3 py-1.5">',
+    );
+    // Nested code blocks keep their own closed default.
+    expect(src).toContain("const [open, setOpen] = useState(false);");
+  });
+  test("the backend offline fallback is neutral in the Demo tab only", () => {
+    expect(offlineFallback).toBe(
+      "Daytona is offline. The recorded results are still available.",
+    );
+    const none = text(card({ run: undefined, failure: offlineFallback }));
+    expect(none).toContain(
+      "No verified run" +
+        "The sandbox is offline. The recorded inputs remain in the Inputs tab.",
+    );
+    const previous = text(card({ failure: offlineFallback }));
+    expect(previous).toContain(
+      "Latest attempt: The sandbox is offline. The previous result is shown below.",
+    );
+    expect(previous).toContain("Previous run");
+    for (const t of [none, previous]) expect(t).not.toMatch(/daytona/i);
+    // Other messages pass through; a vendor name would still be replaced.
+    expect(neutralFailure("Sandbox unavailable. Try again later.", false)).toBe(
+      "Sandbox unavailable. Try again later.",
+    );
+    expect(neutralFailure("Daytona timed out in Daytona.", true)).toBe(
+      "The sandbox timed out in the sandbox.",
+    );
+    // Team and guided cards still show the backend text unchanged.
+    for (const f of ["components/CaseKit.tsx", "app/demo/Daytona.tsx"])
+      expect(readFileSync(f, "utf8")).toMatch(
+        /\{failure && <p className="text-destructive">\{failure\}<\/p>\}/,
+      );
   });
   test("pending, failure and empty states never claim success", () => {
     for (const out of [
@@ -123,7 +191,9 @@ describe("Demo verification card", () => {
       expect(out).toContain('role="status"');
       expect(out).toContain('id="ev-daytona"');
     }
-    expect(text(card({ pending: true }))).toContain("Verifying in Daytona…");
+    expect(text(card({ pending: true }))).toContain(
+      "Verifying in the sandbox…",
+    );
     expect(
       text(card({ run: undefined, failure: "Sandbox unavailable." })),
     ).toMatch(/No verified run.*Sandbox unavailable\./);
@@ -283,35 +353,26 @@ describe("receipt rows and inputs", () => {
     expect(text(out)).toContain("Coupon not recognized. Ask for another code.");
     expect(text(out)).toContain("6 checks passed · Python · New run");
   });
-  test("inputs collapse once a result shows them, but stay reachable", () => {
-    const props = {
-      id: "ev-inputs",
-      source: "Recorded inputs · $12.00 order",
-      title: "Coupon comparison",
-      rows: [
-        {
-          key: "SPRING25",
-          label: "SPRING25",
-          outcome: "UnknownCouponError",
-          incident: true,
-        },
-      ],
-      note: "Only the invalid code reached Sentry.",
-    };
-    const open = html(
-      createElement(InputsCard, { ...props, collapsed: false }),
+  test("inputs show their data immediately, without a Show/Hide toggle", () => {
+    const out = html(
+      createElement(InputsCard, {
+        id: "ev-inputs",
+        source: "Recorded inputs · $12.00 order",
+        title: "Coupon comparison",
+        rows: [
+          {
+            key: "SPRING25",
+            label: "SPRING25",
+            outcome: "UnknownCouponError",
+            incident: true,
+          },
+        ],
+        note: "Only the invalid code raised the original error event.",
+      }),
     );
-    const closed = html(
-      createElement(InputsCard, { ...props, collapsed: true }),
-    );
-    for (const out of [open, closed]) {
-      expect(out).toContain('id="ev-inputs"');
-      expect(text(out)).toContain("Coupon comparison");
-    }
-    expect(text(open)).toContain("UnknownCouponError (incident)");
-    expect(closed).toMatch(/aria-expanded="false"/);
-    expect(text(closed)).not.toContain("UnknownCouponError");
-    expect(text(closed)).toContain("Show coupon comparison");
+    expect(out).toContain('id="ev-inputs"');
+    expect(text(out)).toContain("SPRING25UnknownCouponError (incident)");
+    expect(out).not.toMatch(/<button|aria-expanded|Show|Hide/);
   });
 });
 
@@ -324,7 +385,7 @@ describe("Demo Details layout", () => {
     expect(details).toContain("<VerificationCard");
     expect(details).not.toContain("SandboxCard");
     expect(details).not.toContain("sandbox.replay");
-    expect(details).toContain("<DecisionReplay />");
+    expect(details).toContain("<DecisionReplay neutral />");
     // The fault file comes first; other checkpoint files are expandable.
     expect(details.indexOf("Error site · L")).toBeLessThan(
       details.indexOf("<CollapsibleTrigger"),
