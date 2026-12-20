@@ -13,7 +13,7 @@
 - **Auth:** WorkOS (team mode only)
 - **AI models:** universal-3-pro, universal-2 (optional AssemblyAI transcription), gpt-6-luna (default for optional OpenAI questions)
 - **Started:** 2026-12-19T22:33:32Z
-- **Last updated:** 2026-12-20T03:52:10Z
+- **Last updated:** 2026-12-20T04:04:55Z
 
 ## Partner evidence
 
@@ -22,7 +22,7 @@
 - **AssemblyAI:** Transcribes questions from the public microphone, browser call and team workspace (`app/demo/OnCall.tsx`, `convex/demoVoice.ts`, `convex/voice.ts`).
 - **Entire:** Reads local checkpoint metadata and links an imported session to a release by full commit SHA (`scripts/checkpoint.mjs`, `lib/incident.ts`, `convex/incidents.ts`).
 - **Sentry:** Optional manual import of an issue and its latest event for a configured project (`convex/incidents.ts`, `lib/incident.ts`).
-- **Daytona:** Runs the pinned Python module and a proposed checkout handler with three fixed inputs. Convex stores the checked results for the public report and Luna citations (`convex/daytona.ts`, `convex/replays.ts`, `app/demo/Daytona.tsx`).
+- **Daytona:** Starts from a voice command or a button and runs the pinned Python module and a proposed checkout handler with three fixed inputs. Convex stores the checked results for the public report and Luna citations (`convex/daytona.ts`, `convex/replays.ts`, `app/demo/Daytona.tsx`).
 
 ## Log
 
@@ -64,6 +64,9 @@ Linked four selected Claude Code actions to the incident in the Entire replay. T
 Added a public microphone and an on-call browser demo with an audible briefing, editable AssemblyAI transcripts and spoken GPT-6 Luna replies. Re-recorded the sample through a browser audio track and verified that Luna distinguished seven changed files from the two files shown in the selected actions.
 Added an optional WorkOS admin call flow with a fixed destination, PIN and three questions per call. Verified Twilio callbacks with simulated providers only (`convex/phone.ts`, `tests/oncall.test.ts`).
 
-### 2026-12-20 - working tree
+### 2026-12-20 - 49cdda0
 Verified six checks in a real Daytona sandbox using the public coupon module at commit `29fe6117`. The original raised UnknownCouponError on line 23 and the candidate asked for a different code. Both returned $10.80 and $9.60 for the valid coupons. The sandbox was deleted and no checkout change was deployed.
 Added shared run limits, timestamped results and tests for rejected source changes, incorrect totals and cleanup failures (`tests/daytona.test.ts`).
+
+### 2026-12-20 - working tree
+Connected English and Mandarin on-call commands to the same six Daytona checks (`lib/voiceReplay.ts`, `app/demo/OnCall.tsx`, `convex/phone.ts`). Verified AssemblyAI transcription with synthetic audio in both languages. A browser call triggered a real sandbox and a second call spoke the shared result. The signed phone callback was tested with simulated providers only. No phone call was placed.

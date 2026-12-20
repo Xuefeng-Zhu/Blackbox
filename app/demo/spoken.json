@@ -1,0 +1,9 @@
+{
+  "Sentry caught one unknown coupon error in the billing test. The release matches an Entire checkpoint with 7 changed files. To test the checkout handler in Daytona, say, Reproduce the incident and verify the fix. Or ask a question.": "briefing.mp3",
+  "New Daytona run complete. All 6 checks passed. The unknown coupon error reproduced on line 23. The candidate asks for another code. Valid totals stayed at $10.80 and $9.60. No fix was deployed.": "replay-new.mp3",
+  "Using a shared Daytona result from the last ten minutes. All 6 checks passed. The unknown coupon error reproduced on line 23. The candidate asks for another code. Valid totals stayed at $10.80 and $9.60. No fix was deployed.": "replay-shared.mp3",
+  "Daytona could not complete verification. Please try again later.": "replay-failed.mp3",
+  "Daytona 新一轮验证完成。6 项检查全部通过。无效优惠码在第 23 行触发异常。候选修复提示更换优惠码，两种有效优惠码的金额保持不变，分别是 10.80 和 9.60 美元。仅在沙箱验证，未部署修复。": "replay-zh-new.mp3",
+  "这是 Daytona 十分钟内的共享结果。6 项检查全部通过。无效优惠码在第 23 行触发异常。候选修复提示更换优惠码，两种有效优惠码的金额保持不变，分别是 10.80 和 9.60 美元。仅在沙箱验证，未部署修复。": "replay-zh-shared.mp3",
+  "Daytona 本次未能完成验证。请稍后重试。": "replay-zh-failed.mp3"
+}

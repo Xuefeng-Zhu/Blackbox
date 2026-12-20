@@ -98,10 +98,10 @@ function Player({ reveal }: { reveal: () => void }) {
 }
 
 export default function Replay() {
-  const chat = useDemoChat();
   const [askedVoice, setAskedVoice] = useState(false);
   const [step, setStep] = useState(0);
   const sandbox = useDaytona(step === steps.length - 1);
+  const chat = useDemoChat(sandbox.replay);
   const [visited, setVisited] = useState<number[]>([0]);
   const [transcript, setTranscript] = useState(false);
   const [answered, setAnswered] = useState(false);

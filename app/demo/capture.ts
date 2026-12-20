@@ -1,10 +1,11 @@
 import { maxSeconds, pcm16, sampleRate } from "../../lib/voiceClip";
 
+export type Sample = boolean | "daytona" | "daytona-zh";
 export type Capture = { stop: () => void; cancel: () => void };
 // The sample uses a real browser audio track so it exercises the same recorder,
 // decoder and provider as the microphone without requesting device access.
 export function capture(
-  sample: boolean,
+  sample: Sample,
   handlers: {
     started: () => void;
     transcribe: (pcm: ArrayBuffer) => void;
@@ -46,7 +47,9 @@ export function capture(
       context = new AudioContext();
       await context.resume();
       if (cancelled) return;
-      const res = await fetch("/demo/question.wav");
+      const res = await fetch(
+        sample === true ? "/demo/question.wav" : `/demo/${sample}.wav`,
+      );
       if (!res.ok) throw Error();
       const bytes = await res.arrayBuffer();
       if (cancelled) return;

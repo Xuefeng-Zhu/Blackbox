@@ -1,3 +1,4 @@
+import { supportsReplay, replayPhrase } from "./voiceReplay";
 import { scrub } from "./investigation";
 import type { Incident } from "./incident";
 
@@ -79,7 +80,10 @@ export function briefing(data: Incident) {
     ". " +
     (data.evidence
       ? "The linked checkpoint lists " + data.evidence.files.length + " files."
-      : "No checkpoint is linked.")
+      : "No checkpoint is linked.") +
+    (supportsReplay(data)
+      ? " For a Daytona sandbox check, say, " + replayPhrase + "."
+      : "")
   );
 }
 export function waiting(base: string, turn: number) {

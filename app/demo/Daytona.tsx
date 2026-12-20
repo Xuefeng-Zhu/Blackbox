@@ -36,12 +36,11 @@ export function useDaytona(active: boolean) {
     setFailure("");
     try {
       if (!url) throw Error();
-      setRun(
-        await new ConvexHttpClient(url, { logger: false }).action(
-          api.daytona.replay,
-          {},
-        ),
-      );
+      const response = await new ConvexHttpClient(url, {
+        logger: false,
+      }).action(api.daytona.replay, {});
+      setRun(response);
+      return response;
     } catch (e) {
       setFailure(
         e instanceof ConvexError && typeof e.data === "string"

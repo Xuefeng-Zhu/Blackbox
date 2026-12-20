@@ -179,3 +179,30 @@ dialog.panel {
     font-size: 16px;
   }
 }
+.command {
+  border-top: 1px solid #e5e5e7;
+  padding-top: 14px;
+  margin-top: 15px;
+  display: grid;
+  justify-items: start;
+  gap: 8px;
+}
+.command strong {
+  font-size: 14px;
+}
+.command button {
+  color: #14634c;
+  background: #edf6f1;
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+}
+.command small {
+  margin-top: 0;
+}
+
+.samples {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}

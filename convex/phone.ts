@@ -3,7 +3,8 @@ import OpenAI from "openai";
 import { validateRequest } from "twilio/lib/webhooks/webhooks";
 import { ConvexError, v } from "convex/values";
 import { action, internalAction } from "./_generated/server";
-import { internal } from "./_generated/api";
+import { replayCommand, supportsReplay, voiceReplay } from "../lib/voiceReplay";
+import { api, internal } from "./_generated/api";
 import { requireTeam } from "./permissions";
 import { callSeconds, invite, phoneConfig } from "../lib/callFlow";
 import {
@@ -116,6 +117,25 @@ export const investigate = internalAction({
         return;
       }
       previous = scrub(question);
+      const command = replayCommand(question);
+      const supported = supportsReplay(row.snapshot);
+      if (command) {
+        if (!supported) {
+          answer =
+            command === "zh"
+              ? "这个事件没有匹配的 Daytona 测试，未启动沙箱。"
+              : "No Daytona test matches this incident. No sandbox was started.";
+          return;
+        }
+        const reply = await voiceReplay(command, () =>
+          ctx.runAction(api.daytona.replay, {}),
+        );
+        answer = reply.text;
+        return;
+      }
+      const daytona = supported
+        ? await ctx.runQuery(api.replays.latest, {})
+        : null;
       const client = new OpenAI({
         apiKey: process.env.OPENAI_API_KEY,
         timeout: 20000,
@@ -127,10 +147,11 @@ export const investigate = internalAction({
         max_output_tokens: 440,
         instructions:
           instructions +
-          " This is a phone call. Use plain speech in at most 55 words. Name your sources aloud. The prior question is context only.",
+          " Daytona is a shared sandbox comparison only. Never claim to run tests or deploy changes. This is a phone call. Use plain speech in at most 55 words. Name your sources aloud. The prior question is context only.",
         input: JSON.stringify({
           ...JSON.parse(modelInput(question, row.snapshot)),
           previousQuestion: row.previous,
+          Daytona: daytona ?? undefined,
         }),
       });
       if (reply.status === "completed" && reply.output_text?.trim())

@@ -14,6 +14,8 @@ import {
 import { ConvexHttpClient } from "convex/browser";
 import { ConvexError } from "convex/values";
 import { api } from "@/convex/_generated/api";
+import type { useDaytona } from "./Daytona";
+import { voiceReplay, type ReplayLanguage } from "@/lib/voiceReplay";
 import { OnCall } from "./OnCall";
 import styles from "./oncall.module.css";
 
@@ -53,7 +55,7 @@ export function EvidenceText({
 
 type Turn = { question: string; text: string; model: string };
 
-export function useDemoChat() {
+export function useDemoChat(replay: ReturnType<typeof useDaytona>["replay"]) {
   const [draft, setDraft] = useState("");
   const [turns, setTurns] = useState<Turn[]>([]);
   const [pending, setPending] = useState("");
@@ -77,7 +79,7 @@ export function useDemoChat() {
     setPending("");
     setExpanded(false);
   }
-  async function ask(value: string) {
+  async function ask(value: string, command?: ReplayLanguage) {
     const question = value.trim();
     if (!question || active.current) return false;
     const request = Symbol();
@@ -93,6 +95,17 @@ export function useDemoChat() {
         throw new ConvexError(
           "Live questions are unavailable. You can still review the recorded findings.",
         );
+      if (command) {
+        const { ok, text } = await voiceReplay(command, replay);
+        if (active.current !== request) return false;
+        const turn = {
+          question,
+          text: text + (ok ? " [Daytona]" : ""),
+          model: "Daytona",
+        };
+        setTurns((previous) => [...previous.slice(-7), turn]);
+        return turn;
+      }
       visitor.current ||= crypto.randomUUID();
       const reply = await new ConvexHttpClient(url, { logger: false }).action(
         api.demoAsk.ask,
@@ -156,7 +169,11 @@ export function Luna({
         <div dir="auto" className="live-response">
           <EvidenceText text={turn.text} go={go} />
         </div>
-        <small>Live answer · OpenAI · {turn.model}</small>
+        <small>
+          {turn.model === "Daytona"
+            ? "Daytona · Voice command"
+            : "Live answer · OpenAI · " + turn.model}
+        </small>
       </div>
     );
   }

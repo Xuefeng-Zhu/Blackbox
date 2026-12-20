@@ -2,6 +2,7 @@
 import { useEffect, useRef, useState } from "react";
 import {
   AudioLines,
+  FlaskConical,
   Mic,
   Phone,
   PhoneOff,
@@ -10,16 +11,20 @@ import {
   X,
 } from "lucide-react";
 import { ConvexError } from "convex/values";
+import { replayCommand, replayPhrase } from "@/lib/voiceReplay";
 import { event, checkpoint } from "@/lib/publicRun";
-import { capture, type Capture } from "./capture";
+import { capture, type Capture, type Sample } from "./capture";
 import styles from "./oncall.module.css";
+import spoken from "./spoken.json";
 import type { useDemoChat } from "./Luna";
 
 type Chat = ReturnType<typeof useDemoChat>;
 const briefing =
   "Sentry caught one unknown coupon error in the billing test. The release matches an Entire checkpoint with " +
   checkpoint.files.length +
-  " changed files. What would you like to investigate?";
+  " changed files. To test the checkout handler in Daytona, say, " +
+  replayPhrase +
+  ". Or ask a question.";
 type Phase =
   | "ringing"
   | "idle"
@@ -28,6 +33,7 @@ type Phase =
   | "sample"
   | "working"
   | "review"
+  | "verifying"
   | "thinking"
   | "answered";
 
@@ -51,8 +57,11 @@ export function OnCall({
   const latest = chat.turns.at(-1);
   const ringing = phase === "ringing";
   const answer = phase === "answered" ? latest?.text : undefined;
+  const player = useRef<HTMLAudioElement | null>(null);
   const speech = useRef<SpeechSynthesisUtterance | null>(null);
   function quiet() {
+    player.current?.pause();
+    player.current = null;
     if (speech.current) {
       speech.current = null;
       window.speechSynthesis.cancel();
@@ -61,13 +70,39 @@ export function OnCall({
   }
   function speak(text: string) {
     quiet();
+    const narration = text.replace(/\s*\[Daytona\]$/, "").trim();
+    // Match every word and amount. A changed result always gets synthesized
+    // from its own text, never a recording of an earlier successful check.
+    if (Object.hasOwn(spoken, narration)) {
+      const audio = new Audio(
+        "/demo/" + spoken[narration as keyof typeof spoken],
+      );
+      player.current = audio;
+      setSilent(false);
+      setSpeaking(true);
+      audio.onended = () => {
+        if (player.current === audio) quiet();
+      };
+      const fallback = () => {
+        if (player.current !== audio) return;
+        player.current = null;
+        synthesize(text);
+      };
+      audio.onerror = fallback;
+      void audio.play().catch(fallback);
+      return;
+    }
+    synthesize(text);
+  }
+  function synthesize(text: string) {
     if (!window.speechSynthesis) {
+      setSpeaking(false);
       setSilent(true);
       return;
     }
     const utterance = new SpeechSynthesisUtterance(
       text
-        .replace(/\[(Sentry|AssemblyAI|Entire|Inputs)\]|[`*]/g, "")
+        .replace(/\[(Sentry|AssemblyAI|Entire|Inputs|Daytona)\]|[`*]/g, "")
         .replace(/\b[0-9a-f]{40}\b/gi, (sha) => sha.slice(0, 7)),
     );
     utterance.lang = /[\u3400-\u9fff]/.test(text) ? "zh-CN" : "en-US";
@@ -91,6 +126,8 @@ export function OnCall({
     const leave = () => {
       session.current?.cancel();
       session.current = null;
+      player.current?.pause();
+      player.current = null;
       if (speech.current) {
         speech.current = null;
         window.speechSynthesis.cancel();
@@ -116,7 +153,7 @@ export function OnCall({
     session.current = null;
     setPhase("idle");
   }
-  function start(sample: boolean) {
+  function start(sample: Sample) {
     quiet();
     document.querySelectorAll("audio").forEach((a) => a.pause());
     setSeconds(0);
@@ -134,7 +171,11 @@ export function OnCall({
           const text = await chat.transcribe(pcm);
           if (session.current !== current) return;
           setTranscript(text);
-          setPhase("review");
+          if (call && replayCommand(text)) {
+            await send(text);
+          } else {
+            setPhase("review");
+          }
         } catch (e) {
           if (session.current !== current) return;
           setError(
@@ -148,10 +189,11 @@ export function OnCall({
     });
     session.current = current;
   }
-  async function send() {
+  async function send(text: string) {
     quiet();
-    setPhase("thinking");
-    const reply = await chat.ask(transcript);
+    const command = call ? replayCommand(text) : null;
+    setPhase(command ? "verifying" : "thinking");
+    const reply = await chat.ask(text, command ?? undefined);
     if (!modal.current?.open) return;
     if (!reply) {
       setPhase("review");
@@ -222,7 +264,9 @@ export function OnCall({
               <div className={styles.brief}>
                 <b>
                   {answer
-                    ? "GPT-6 Luna · Live answer"
+                    ? latest?.model === "Daytona"
+                      ? "Daytona · Voice command"
+                      : "GPT-6 Luna · Live answer"
                     : "Incident briefing · " + event.issue}
                 </b>
                 {answer && (
@@ -230,7 +274,11 @@ export function OnCall({
                     <strong>{latest?.question}</strong>
                   </p>
                 )}
-                <p>{(answer || briefing).replace(/[`*]/g, "")}</p>
+                <p>
+                  {(answer || briefing)
+                    .replace(/\s*\[Daytona\]$/, "")
+                    .replace(/[`*]/g, "")}
+                </p>
                 <button
                   onClick={() =>
                     speaking ? quiet() : speak(answer || briefing)
@@ -249,9 +297,10 @@ export function OnCall({
             {ready && (
               <>
                 <p>
-                  Record up to 20 seconds. When you stop or time runs out,
-                  AssemblyAI transcribes the clip. Review the text before
-                  sending it to GPT-6 Luna.
+                  AssemblyAI transcribes up to 20 seconds.{" "}
+                  {call
+                    ? "Replay commands run automatically. Review other questions before asking Luna."
+                    : "Review your question before sending it to GPT-6 Luna."}
                 </p>
                 <div className={styles.row}>
                   <button className={styles.main} onClick={() => start(false)}>
@@ -263,10 +312,28 @@ export function OnCall({
                     Transcribe sample
                   </button>
                 </div>
-                <small>
-                  The sample uses the original 2.47 s clip. No microphone
-                  needed.
-                </small>
+                {call ? (
+                  <div className={styles.command}>
+                    <strong>“{replayPhrase}.”</strong>
+                    <div className={styles.samples}>
+                      <button onClick={() => start("daytona")}>
+                        <FlaskConical size={16} /> Try Daytona voice sample
+                      </button>
+                      <button lang="zh" onClick={() => start("daytona-zh")}>
+                        中文示例
+                      </button>
+                    </div>
+                    <small>
+                      Synthetic audio · No mic needed. Results are shared for 10
+                      minutes.
+                    </small>
+                  </div>
+                ) : (
+                  <small>
+                    The sample uses the original 2.47 s clip. No microphone
+                    needed.
+                  </small>
+                )}
               </>
             )}
             {phase === "starting" && <p>Preparing audio…</p>}
@@ -285,7 +352,7 @@ export function OnCall({
                 </button>
               </>
             )}
-            {phase === "sample" && <p>Reading the original sample…</p>}
+            {phase === "sample" && <p>Reading the audio sample…</p>}
             {["starting", "sample", "recording"].includes(phase) && (
               <button onClick={cancelCapture}>Cancel</button>
             )}
@@ -301,21 +368,35 @@ export function OnCall({
                   onChange={(e) => setTranscript(e.target.value)}
                 />
                 <small>
-                  {transcript.length}/500 · OpenAI receives this question and
-                  the previous one.
+                  {transcript.length}/500 ·{" "}
+                  {call && replayCommand(transcript)
+                    ? "Only the fixed coupon tests will run."
+                    : "OpenAI receives this question and the previous one."}
                 </small>
                 <div className={styles.row}>
                   <button
                     className={styles.main}
-                    onClick={send}
+                    onClick={() => send(transcript)}
                     disabled={!transcript.trim() || transcript.length > 500}
                   >
-                    Ask Luna
+                    {call && replayCommand(transcript)
+                      ? "Run in Daytona"
+                      : "Ask Luna"}
                   </button>
                   <button onClick={cancelCapture}>Try again</button>
                 </div>
                 {chat.failure && <p role="alert">{chat.failure}</p>}
               </>
+            )}
+            {phase === "verifying" && (
+              <div className={styles.brief}>
+                <b>Daytona · Verifying checkout</b>
+                <p dir="auto">{transcript}</p>
+                <small>
+                  Comparing the original and proposed handler on three coupons.
+                  No patch will be deployed.
+                </small>
+              </div>
             )}
             {phase === "thinking" && (
               <p>GPT-6 Luna is checking the evidence…</p>
