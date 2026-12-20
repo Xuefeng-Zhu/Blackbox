@@ -18,6 +18,7 @@ import type { useDaytona } from "./Daytona";
 import { voiceReplay, type ReplayLanguage } from "@/lib/voiceReplay";
 import { OnCall } from "./OnCall";
 import styles from "./oncall.module.css";
+import { confirmLike, parseTriage, type VoiceTriage } from "@/lib/voiceTriage";
 
 const url = process.env.NEXT_PUBLIC_CONVEX_URL;
 const citations: Record<string, number> = {
@@ -184,13 +185,17 @@ export function useDemoChat(
 export function Luna({
   chat,
   go,
+  triage,
 }: {
   chat: ReturnType<typeof useDemoChat>;
   go: (n: number, citation?: string) => void;
+  // Optional voice triage for the selected team incident (null: loading).
+  triage?: VoiceTriage | null;
 }) {
   const { turns, pending, expanded, draft, failure } = chat;
   const [focused, setFocused] = useState(false);
   const [voice, setVoice] = useState<"call" | "mic" | null>(null);
+  const [command, setCommand] = useState<string>();
   const last = turns.at(-1);
   const hasActivity = !!(pending || last || failure);
   function exchange(turn: Turn) {
@@ -220,6 +225,16 @@ export function Luna({
       <form
         onSubmit={(ev) => {
           ev.preventDefault();
+          // Triage commands never go to Luna; preview them instead.
+          if (
+            triage !== undefined &&
+            (confirmLike(draft) || parseTriage(draft, triage?.roster ?? []))
+          ) {
+            setCommand(draft);
+            chat.setDraft("");
+            setVoice("mic");
+            return;
+          }
           void chat.ask(draft);
         }}
       >
@@ -295,7 +310,12 @@ export function Luna({
         <OnCall
           chat={chat}
           call={voice === "call"}
-          close={() => setVoice(null)}
+          close={() => {
+            setVoice(null);
+            setCommand(undefined);
+          }}
+          triage={triage}
+          command={command}
         />
       )}
       {expanded && hasActivity && (

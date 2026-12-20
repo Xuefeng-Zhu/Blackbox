@@ -39,12 +39,16 @@ import { resultSummary, verificationKind } from "@/lib/verification";
 import { demoRepo } from "@/lib/replayTarget";
 import { repository } from "@/lib/publicRun";
 import { Timeline } from "./Panels";
-import { useQuery } from "convex/react";
+import VoiceHints from "./VoiceHints";
+import { confirmLike, parseTriage, type VoiceTriage } from "@/lib/voiceTriage";
+import { useMutation, useQuery } from "convex/react";
 import { api } from "@/convex/_generated/api";
 import { statusLabel } from "@/lib/triage";
 import {
   initialRoom,
   personaName,
+  personas,
+  type Persona,
   triageMarkdown,
   type DemoTriage,
 } from "@/lib/demoTriage";
@@ -105,6 +109,48 @@ export default function DemoMode({ openCases }: { openCases: () => void }) {
   const triage = remote ?? initialRoom();
   const ready = !!room.room && remote !== undefined;
   const actions = useDemoActions(room, triage, active);
+  // Voice triage for the selected case, bound to its room, case, version and
+  // persona at recording time. Uses the same versioned demo mutation.
+  const act = useMutation(api.demoTriage.act);
+  const roster = personas.map((p) => ({ id: p.id, name: p.name }));
+  const t = triage[active];
+  // null while the room loads: triage-like text is held back, not sent.
+  const voice: VoiceTriage | null =
+    room.room && ready
+      ? {
+          mode: "demo",
+          issue: demoCases[active].issue,
+          key: JSON.stringify([room.room, active, t.version, room.actor]),
+          roster,
+          actor: roster.find((r) => r.id === room.actor) ?? null,
+          status: t.status,
+          owner: roster.find((r) => r.id === t.owner) ?? null,
+          samples: true,
+          bind: () => {
+            const target = room.room!;
+            const caseId = active;
+            const version = t.version;
+            const by = room.actor;
+            return (change) =>
+              act({
+                room: target,
+                caseId,
+                version,
+                actor: by,
+                change:
+                  change.kind === "status"
+                    ? { kind: "status", status: change.status }
+                    : {
+                        kind: "owner",
+                        owner:
+                          change.owner === "me"
+                            ? by
+                            : (change.owner as Persona | "none"),
+                      },
+              });
+          },
+        }
+      : null;
   return (
     <>
       <DemoQueue
@@ -121,6 +167,7 @@ export default function DemoMode({ openCases }: { openCases: () => void }) {
         chat={chats[active]}
         openCases={openCases}
         triage={triage[active]}
+        voice={voice}
         toolbar={
           <DemoTriageBar
             caseId={active}
@@ -142,6 +189,7 @@ function CaseView({
   openCases,
   triage,
   toolbar,
+  voice,
 }: {
   c: DemoCase;
   sandbox: Sandbox;
@@ -149,6 +197,7 @@ function CaseView({
   openCases: () => void;
   triage: DemoTriage;
   toolbar: ReactNode;
+  voice?: VoiceTriage | null;
 }) {
   const receipt = sandbox.run?.result;
   const events: Entry[] = receipt
@@ -246,7 +295,7 @@ function CaseView({
           <EventChart c={c} shown={step === null || step >= errorAt} />
           <Timeline events={events} step={step} />
         </div>
-        <Investigation c={c} sandbox={sandbox} chat={chat} />
+        <Investigation c={c} sandbox={sandbox} chat={chat} voice={voice} />
       </div>
       <Details c={c} sandbox={sandbox} />
     </>
@@ -320,12 +369,15 @@ function Investigation({
   c,
   sandbox,
   chat,
+  voice: triage,
 }: {
   c: DemoCase;
   sandbox: Sandbox;
   chat: Chat;
+  voice?: VoiceTriage | null;
 }) {
   const [voice, setVoice] = useState<"call" | "mic" | null>(null);
+  const [command, setCommand] = useState<string>();
   const receipt = sandbox.run?.result;
   const kind = receipt ? verificationKind(receipt) : null;
   const last = chat.turns.at(-1);
@@ -466,6 +518,10 @@ function Investigation({
             </div>
           </>
         )}
+        <VoiceHints
+          issue={c.issue}
+          roster={personas.map((p) => ({ id: p.id, name: p.name }))}
+        />
         <div className="mode ws-mode-row">
           <span>
             {chat.scope?.idle ??
@@ -485,6 +541,17 @@ function Investigation({
           className="ask"
           onSubmit={(e) => {
             e.preventDefault();
+            // Triage commands never go to Luna; preview them instead.
+            if (
+              triage !== undefined &&
+              (confirmLike(chat.draft) ||
+                parseTriage(chat.draft, triage?.roster ?? []))
+            ) {
+              setCommand(chat.draft);
+              chat.setDraft("");
+              setVoice("mic");
+              return;
+            }
             void chat.ask(chat.draft);
           }}
         >
@@ -519,7 +586,12 @@ function Investigation({
         <OnCall
           chat={chat}
           call={voice === "call"}
-          close={() => setVoice(null)}
+          close={() => {
+            setVoice(null);
+            setCommand(undefined);
+          }}
+          triage={triage}
+          command={command}
         />
       )}
     </section>

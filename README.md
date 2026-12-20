@@ -25,6 +25,25 @@ By default, tabs in one browser profile share a demo room. **Invite teammate** c
 
 A room returns to its starting state after three days without updates. Convex stores at most 500 demo rooms and permits up to 30 changes per room in a rolling minute. The browser stores a random room ID locally. Opening an invite does not replace it. With local storage disabled, the personal room lasts only until the next page load.
 
+## Run the handoff by voice
+
+Open the [clock incident](https://blackbox-buildbreak.vercel.app/#case=clock) and choose **Try on-call → Answer**. Record one instruction at a time. In Demo Mode you can also use synthetic speech samples without granting microphone access. Both paths go through AssemblyAI.
+
+| Action | English | 中文 |
+| --- | --- | --- |
+| Claim | Assign this incident to me | 我来认领这个事件 |
+| Hand off | Assign this incident to Casey | 把这个事件转派给 Casey |
+| Investigate | Mark this incident as investigating | 标记为调查中 |
+| Mitigate | Mark this incident as mitigated | 标记为已缓解 |
+| Resolve | Mark this incident as resolved | 标记为已解决 |
+| Reopen | Reopen this incident | 重新打开这个事件 |
+
+Check the incident, actor and proposed change. **Edit transcript** lets you correct a name or status. Choose **Record confirmation** and say **Confirm** or **确认** to apply the change, or **Cancel** or **取消** to discard it. Hands-free confirmation requires your opt-in and existing microphone permission. Without a microphone, use **Type a command** and **Confirm change** or the demo confirmation sample. Each voice confirmation counts as a separate transcription.
+
+Check **History** in another tab to see the saved change. If someone else has updated the incident, choose **Start over** and review the new assignment. The four English triage samples in `public/demo` use locally synthesized Kokoro speech.
+
+Casey is a fictional demo teammate. In Team Mode, use a name from your organization's roster. The browser assistant uses the same permissions and history as the manual controls. Only the confirmed change goes into the timeline. A status update does not run Daytona, modify a Sentry issue or deploy code.
+
 ## Guided demo
 
 [Try the public investigation](https://blackbox-buildbreak.vercel.app/demo) without signing in. Inspect the captured coupon exception, compare the Sentry release with the [public commit](https://github.com/ffelten/orbit-billing/commit/29fe61172dd583f5adb0220c26563328f964ab38), play the original synthesized question, and inspect the recorded AssemblyAI transcript and GPT-6 Luna answers. Select an evidence citation to revisit its source. Compare three inputs and download the Markdown report.

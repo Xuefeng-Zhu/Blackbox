@@ -30,6 +30,8 @@ import {
 import { verificationReport } from "@/lib/verification";
 import { Luna, useDemoChat } from "@/app/demo/Luna";
 import { Chart } from "./Panels";
+import VoiceHints from "./VoiceHints";
+import type { VoiceTriage } from "@/lib/voiceTriage";
 import {
   Card,
   CaseHeader,
@@ -302,6 +304,7 @@ function TeamQueue({
               data={d}
               settings={settings}
               onSynced={setSelected}
+              members={members ?? []}
             />
           </>
         ) : (
@@ -519,12 +522,53 @@ function TeamCase({
   data: d,
   settings,
   onSynced,
+  members,
 }: {
   team: Team;
   data: Incident;
   settings: Settings;
   onSynced: (issue: string) => void;
+  members: Members;
 }) {
+  // Voice triage for this incident, using the same versioned mutations and
+  // permissions as the manual controls. Bound at recording time.
+  const assign = useMutation(api.incidents.assign);
+  const setStatus = useMutation(api.incidents.setStatus);
+  const roster = members.map((m) => ({ id: m.id as string, name: m.name }));
+  const tri = team.triage;
+  // The key includes the roster so numbered choices stay consistent; a
+  // roster change invalidates a pending preview.
+  const voice: VoiceTriage | null = tri
+    ? {
+        mode: "team",
+        issue: d.id,
+        key: JSON.stringify([
+          "team",
+          d.id,
+          d.time,
+          tri.version,
+          team.me,
+          roster.map((r) => r.id + ":" + r.name),
+        ]),
+        roster,
+        actor: roster.find((r) => r.id === team.me) ?? null,
+        status: tri.status,
+        owner: tri.owner ? { id: tri.owner.id, name: tri.owner.name } : null,
+        samples: false,
+        bind: () => {
+          const issue = d.id;
+          const version = tri.version;
+          return (change) =>
+            change.kind === "status"
+              ? setStatus({ issue, version, status: change.status })
+              : assign({
+                  issue,
+                  version,
+                  owner: change.owner as Members[number]["id"] | "me" | "none",
+                });
+        },
+      }
+    : null;
   const ask = useAction(api.investigate.ask);
   const transcribe = useAction(api.voice.transcribe);
   const sandbox = useTeamSandbox(team, d);
@@ -630,7 +674,8 @@ function TeamCase({
           />
         }
       />
-      <Luna chat={chat} go={goToEvidence} />
+      <Luna chat={chat} go={goToEvidence} triage={voice} />
+      <VoiceHints issue={d.id} roster={roster} />
       <div className="ws-grid">
         <div className="ws-col">
           <Card id="ev-sentry" source="Sentry · latest event" title={d.error}>

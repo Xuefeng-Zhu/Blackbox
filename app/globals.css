@@ -2095,3 +2095,51 @@ main > .ws-empty {
     justify-content: flex-start;
   }
 }
+/* Voice command help, visible without a microphone. */
+.vc-hints {
+  margin-top: 12px;
+  font-size: 13px;
+  color: #45464f;
+  min-width: 0;
+}
+.vc-hints summary {
+  cursor: pointer;
+  font-weight: 600;
+  color: #993803;
+}
+.vc-hints p,
+.vc-hints ul {
+  margin: 6px 0 0;
+}
+.vc-hints ul {
+  padding-left: 18px;
+  list-style: disc;
+  display: grid;
+  gap: 3px;
+}
+.vc-hints li {
+  display: list-item;
+  font-size: 13px;
+  overflow-wrap: anywhere;
+}
+.vc-hints li:before {
+  content: none;
+}
+.vc-roster {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 10px;
+  align-items: baseline;
+}
+.vc-roster span {
+  font:
+    500 12px var(--mono),
+    monospace;
+  background: #f4f3f1;
+  border-radius: 5px;
+  padding: 1px 6px;
+}
+.vc-roster small {
+  flex-basis: 100%;
+  color: var(--gray);
+}

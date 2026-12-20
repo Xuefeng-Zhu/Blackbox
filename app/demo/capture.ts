@@ -1,6 +1,25 @@
 import { maxSeconds, pcm16, sampleRate } from "../../lib/voiceClip";
 
-export type Sample = boolean | "daytona" | "daytona-zh";
+export type Sample =
+  | boolean
+  | "daytona"
+  | "daytona-zh"
+  | "claim"
+  | "handoff"
+  | "resolve"
+  | "confirm";
+// Fixed public sample clips. Triage samples are synthetic Demo Mode audio
+// and run through the same capture → AssemblyAI → preview → confirm flow.
+export const sampleUrl: Record<Exclude<Sample, boolean> | "question", string> =
+  {
+    question: "/demo/question.wav",
+    daytona: "/demo/daytona.wav",
+    "daytona-zh": "/demo/daytona-zh.wav",
+    claim: "/demo/claim.mp3",
+    handoff: "/demo/handoff.mp3",
+    resolve: "/demo/resolve.mp3",
+    confirm: "/demo/confirm.mp3",
+  };
 export type Capture = { stop: () => void; cancel: () => void };
 // The sample uses a real browser audio track so it exercises the same recorder,
 // decoder and provider as the microphone without requesting device access.
@@ -47,9 +66,7 @@ export function capture(
       context = new AudioContext();
       await context.resume();
       if (cancelled) return;
-      const res = await fetch(
-        sample === true ? "/demo/question.wav" : `/demo/${sample}.wav`,
-      );
+      const res = await fetch(sampleUrl[sample === true ? "question" : sample]);
       if (!res.ok) throw Error();
       const bytes = await res.arrayBuffer();
       if (cancelled) return;

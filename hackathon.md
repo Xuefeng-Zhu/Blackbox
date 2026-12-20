@@ -13,13 +13,13 @@
 - **Auth:** WorkOS (team mode only)
 - **AI models:** universal-3-pro, universal-2 (optional AssemblyAI transcription), gpt-6-luna (default for optional OpenAI questions)
 - **Started:** 2026-12-19T22:33:32Z
-- **Last updated:** 2026-12-20T06:41:22Z
+- **Last updated:** 2026-12-20T07:10:40Z
 
 ## Partner evidence
 
 - **Convex:** Syncs ownership and status changes in both the WorkOS team queue and separate guest rooms. Keeps verification results separate by incident (`convex/schema.ts`, `convex/incidents.ts`, `convex/demoTriage.ts`, `convex/replays.ts`).
 - **WorkOS:** Optional team login with organization and admin checks, disabled in the public demo (`app/page.tsx`, `app/api/session/route.ts`, `convex/permissions.ts`, `convex/auth.config.ts`).
-- **AssemblyAI:** Transcribes questions from the public microphone, browser call and team workspace (`components/TeamMode.tsx`, `app/demo/OnCall.tsx`, `convex/demoVoice.ts`, `convex/voice.ts`).
+- **AssemblyAI:** Transcribes incident questions, ownership and status commands, and spoken confirmations in the browser assistant (`app/demo/OnCall.tsx`, `app/demo/capture.ts`, `convex/demoVoice.ts`, `convex/voice.ts`).
 - **Entire:** Reads local checkpoint metadata and links an imported session to a release by full commit SHA (`scripts/checkpoint.mjs`, `lib/incident.ts`, `convex/incidents.ts`).
 - **Sentry:** An admin can import and refresh multiple issues from a configured project (`convex/incidents.ts`, `lib/incident.ts`).
 - **Daytona:** Tests a pinned Python or TypeScript module against a candidate input check from a voice command or button. Convex stores the checked results for the public report and Luna citations (`convex/daytona.ts`, `convex/replays.ts`, `app/demo/Daytona.tsx`).
@@ -88,8 +88,14 @@ Used WorkOS locally to put two Sentry issues in the same queue. Verified separat
 Tested simultaneous claims with two simulated members. One succeeded and the stale write was rejected. Verified that outsiders could not read team records (`tests/triage.test.ts`).
 Deployed the Convex functions. A fresh production clock run passed in 7.874 seconds. The two earlier public receipts were unchanged. Guest queries returned no team incidents or members.
 
-### 2026-12-20 - working tree
+### 2026-12-20 - 3e8c8c5
 Added a public homepage with a playable incident briefing and direct links to three controlled Sentry cases (`app/home.tsx`, `components/landing/Landing.tsx`).
 Guests can try the queue as three fictional teammates or invite another visitor to a shared Convex room. The handoff report records changes to the selected case without the room link (`components/DemoTriage.tsx`, `lib/demoTriage.ts`).
 Verified claim, reassignment, mitigation, resolution and reopening in two anonymous browser tabs. A separate room kept its own owner. Resetting the demo left the Daytona receipt unchanged (`convex/demoTriage.ts`, `tests/demoTriage.test.ts`).
 Deployed the guest room functions to Convex. Two production clients observed the same handoff. Simultaneous changes produced one successful update and one conflict. Verified that a returning visitor can edit an expired room using a simulated clock.
+
+### 2026-12-20 - working tree
+Connected English and Mandarin voice commands to the same owner and status history as the manual controls. The browser shows a proposed change before accepting confirmation (`lib/voiceTriage.ts`, `app/demo/OnCall.tsx`).
+Tested four synthetic clips through AssemblyAI. In two guest tabs, the clock incident stayed unassigned until spoken confirmation. A later status update prevented an older handoff from overwriting it (`components/DemoMode.tsx`, `public/demo/confirm.mp3`).
+Used typed commands with a local WorkOS test account to claim, investigate, reopen and unassign a controlled incident. The team rejected a handoff to a fictional demo member (`components/TeamMode.tsx`, `tests/voiceTriage.test.ts`).
+Verified the handoff and resolution samples in Chrome, checked transcript editing at 375 pixels and confirmed that all three confirmation controls became unavailable after a concurrent update (`app/demo/OnCall.tsx`, `app/demo/oncall.module.css`).

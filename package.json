@@ -14,7 +14,7 @@
     "test": "node --experimental-strip-types --test tests/*.test.mjs",
     "connect:local": "node scripts/connect.mjs",
     "check:local": "node scripts/connect.mjs --check",
-    "test:services": "vitest run tests/services.test.ts tests/session.test.ts tests/oncall.test.ts tests/daytona.test.ts tests/typescript.test.ts tests/clock.test.ts tests/triage.test.ts tests/demoTriage.test.ts tests/route.test.ts",
+    "test:services": "vitest run tests/services.test.ts tests/session.test.ts tests/oncall.test.ts tests/daytona.test.ts tests/typescript.test.ts tests/clock.test.ts tests/triage.test.ts tests/demoTriage.test.ts tests/route.test.ts tests/voiceTriage.test.ts",
     "prepare:live": "node --experimental-strip-types scripts/prepare-live.mjs"
   },
   "dependencies": {
