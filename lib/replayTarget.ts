@@ -1,5 +1,5 @@
 import { checkpoint, event, controls } from "./publicRun";
-import { matches, type Incident } from "./incident";
+import { matches, replayFile, type Incident } from "./incident";
 import type { Infer } from "convex/values";
 import type { receipt } from "../convex/schema";
 
@@ -68,8 +68,6 @@ export function exampleFor(d: Incident) {
     );
   });
 }
-export const pythonFile = (name: string) =>
-  name.length < 240 && /^(?:[A-Za-z0-9_-]+\/)*[A-Za-z0-9_-]+\.py$/.test(name);
 export function targetFor(d: Incident, repo: string): Target | string {
   const e = d.evidence;
   if (!e || !matches(d.release, e.commit))
@@ -85,15 +83,15 @@ export function targetFor(d: Incident, repo: string): Target | string {
   )
     return publicTarget(known);
   if (!d.fault)
-    return "Re-import a Sentry event with a Python exception, function and line number.";
+    return "Re-import a Sentry event with a Python or TypeScript exception, function and line number.";
   const { path, method, line, type } = d.fault;
   const files = e.files.filter(
     (f) =>
-      pythonFile(f) &&
+      replayFile(f) &&
       (f === path || path.endsWith("/" + f) || f.endsWith("/" + path)),
   );
   if (files.length !== 1)
-    return "The failing Python frame must match exactly one file touched by the checkpoint.";
+    return "The failing frame must match exactly one file touched by the checkpoint.";
   return {
     repo,
     issue: d.id,

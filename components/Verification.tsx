@@ -1,37 +1,9 @@
 import { CheckCircle2 } from "lucide-react";
 import type { Receipt } from "@/lib/replayTarget";
+import { verificationKind } from "@/lib/verification";
 import styles from "@/app/demo/daytona.module.css";
 
-export function verificationReport(r: Receipt) {
-  const d = r.detail;
-  if (!d) return "";
-  return [
-    "## Daytona verification",
-    d.issue + " · " + d.repo + " · " + r.commit,
-    "Entire " + d.checkpoint + " · " + d.frame + ":" + d.line,
-    "Source SHA-256 " + d.digest,
-    new Date(r.finishedAt).toISOString() +
-      " · " +
-      r.elapsedMs +
-      " ms · " +
-      d.model,
-    d.observed
-      ? "Controlled incident input."
-      : "Model-inferred input. Exact event arguments are unknown.",
-    "Candidate validation ran only in the sandbox. No patch was deployed.",
-    ...r.results.map(
-      (row) => "- " + row.code + " · " + row.original + " → " + row.candidate,
-    ),
-    "### Candidate and test",
-    "Append to the pinned module and call test_incident().",
-    "~~~python",
-    d.candidate,
-    "",
-    d.tests,
-    "~~~",
-    "",
-  ].join("\n");
-}
+export { verificationReport } from "@/lib/verification";
 export function Verification({
   result: r,
   status,
@@ -41,10 +13,12 @@ export function Verification({
 }) {
   const d = r.detail;
   if (!d) return null;
+  const kind = verificationKind(r);
   return (
     <>
       <div className={styles.passed}>
-        <CheckCircle2 size={16} />6 checks passed · {status}
+        <CheckCircle2 size={16} />
+        {kind.summary} · {status}
       </div>
       <table>
         <thead>
@@ -68,19 +42,20 @@ export function Verification({
         {d.observed
           ? "Controlled incident input"
           : "Inferred input · Original arguments unknown"}{" "}
-        · {d.model}
+        · {kind.language} · {d.model}
       </small>
       <details className={styles.code}>
-        <summary>Candidate validation</summary>
+        <summary>Candidate validation · {kind.language}</summary>
         <pre>{d.candidate}</pre>
       </details>
       <details className={styles.code}>
-        <summary>Generated Python test</summary>
+        <summary>{kind.testLabel}</summary>
         <pre>{d.tests}</pre>
       </details>
       <small>
         {new Date(r.finishedAt).toISOString().slice(0, 19).replace("T", " ")}{" "}
-        UTC · {(r.elapsedMs / 1000).toFixed(2)} s · Sandbox deleted
+        UTC · {(r.elapsedMs / 1000).toFixed(2)} s · {kind.runtime} · Sandbox
+        deleted
       </small>
     </>
   );

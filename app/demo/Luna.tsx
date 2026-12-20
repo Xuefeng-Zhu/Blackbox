@@ -33,7 +33,7 @@ export function EvidenceText({
   go,
 }: {
   text: string;
-  go: (n: number) => void;
+  go: (n: number, citation?: string) => void;
 }) {
   return text
     .split(
@@ -42,7 +42,11 @@ export function EvidenceText({
     .map((part, i) => {
       if (Object.hasOwn(citations, part))
         return (
-          <button className="cite" key={i} onClick={() => go(citations[part])}>
+          <button
+            className="cite"
+            key={i}
+            onClick={() => go(citations[part], part)}
+          >
             {part}
           </button>
         );
@@ -54,10 +58,28 @@ export function EvidenceText({
 }
 
 type Turn = { question: string; text: string; model: string };
-
+// Optional team backend. Without it, the chat uses the public demo endpoints.
+export type ChatBackend = {
+  transcribe: (pcm: ArrayBuffer) => Promise<string>;
+  ask: (
+    question: string,
+    previousQuestion?: string,
+  ) => Promise<{ text: string; model: string }>;
+};
+// Case-specific copy for the voice panels and notices.
+export type ChatScope = {
+  issue: string;
+  briefing: string;
+  samples: boolean;
+  idle: string;
+  active: string;
+  footer: string;
+};
 export function useDemoChat(
   replay: ReturnType<typeof useDaytona>["replay"],
   period = false,
+  backend?: ChatBackend,
+  scope?: ChatScope,
 ) {
   const [draft, setDraft] = useState("");
   const [turns, setTurns] = useState<Turn[]>([]);
@@ -67,6 +89,7 @@ export function useDemoChat(
   const visitor = useRef("");
   const active = useRef<symbol | null>(null);
   async function transcribe(pcm: ArrayBuffer) {
+    if (backend) return backend.transcribe(pcm);
     if (!url) throw new ConvexError("Live transcription unavailable.");
     visitor.current ||= crypto.randomUUID();
     return new ConvexHttpClient(url, { logger: false }).action(
@@ -94,7 +117,7 @@ export function useDemoChat(
       document.getElementById("luna-qa")?.scrollIntoView({ block: "start" }),
     );
     try {
-      if (!url)
+      if (!url && !backend)
         throw new ConvexError(
           "Live questions are unavailable. You can still review the recorded findings.",
         );
@@ -110,15 +133,17 @@ export function useDemoChat(
         return turn;
       }
       visitor.current ||= crypto.randomUUID();
-      const reply = await new ConvexHttpClient(url, { logger: false }).action(
-        api.demoAsk.ask,
-        {
-          visitor: visitor.current,
-          question,
-          period,
-          previousQuestion: turns.at(-1)?.question,
-        },
-      );
+      const reply = backend
+        ? await backend.ask(question, turns.at(-1)?.question)
+        : await new ConvexHttpClient(url!, { logger: false }).action(
+            api.demoAsk.ask,
+            {
+              visitor: visitor.current,
+              question,
+              period,
+              previousQuestion: turns.at(-1)?.question,
+            },
+          );
       if (active.current !== request) return false;
       setTurns((previous) => [...previous.slice(-7), { question, ...reply }]);
       if (question === draft.trim()) setDraft("");
@@ -142,6 +167,7 @@ export function useDemoChat(
   }
   return {
     period,
+    scope,
     draft,
     setDraft,
     turns,
@@ -160,7 +186,7 @@ export function Luna({
   go,
 }: {
   chat: ReturnType<typeof useDemoChat>;
-  go: (n: number) => void;
+  go: (n: number, citation?: string) => void;
 }) {
   const { turns, pending, expanded, draft, failure } = chat;
   const [focused, setFocused] = useState(false);
@@ -177,7 +203,9 @@ export function Luna({
         <small>
           {turn.model === "Daytona"
             ? "Daytona · Voice command"
-            : "Live answer · OpenAI · " + turn.model}
+            : turn.model === "local"
+              ? "Local lookup · Rule-based answer"
+              : "Live answer · OpenAI · " + turn.model}
         </small>
       </div>
     );
@@ -237,8 +265,10 @@ export function Luna({
       <div className="luna-meta">
         <span id="luna-notice">
           {focused || draft || hasActivity
-            ? "OpenAI receives this question and the previous one. Omit private details."
-            : "Live Q&A on the public test data. No sign-in needed."}
+            ? (chat.scope?.active ??
+              "OpenAI receives this question and the previous one. Omit private details.")
+            : (chat.scope?.idle ??
+              "Live Q&A on the public test data. No sign-in needed.")}
         </span>
         <button
           type="button"

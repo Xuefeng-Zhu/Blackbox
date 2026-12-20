@@ -100,6 +100,8 @@ export type Incident = {
 };
 // Retain a single in-app location. Never retain stack locals, absolute paths,
 // raw request fields, breadcrumbs or exception payloads.
+export const replayFile = (name: string) =>
+  name.length < 240 && /^(?:[a-zA-Z0-9_()-]+\/)*[a-zA-Z0-9_-]+(?:\.[a-zA-Z0-9_-]+)*\.(?:py|tsx?)$/.test(name);
 function failureFrame(entries: unknown) {
   if (!Array.isArray(entries)) return;
   const values = entries.find((e) => e?.type === "exception")?.data?.values;
@@ -123,12 +125,12 @@ function failureFrame(entries: unknown) {
     return;
   const path = frame.filename
     .replaceAll("\\", "/")
+    .replace(/^(?:webpack-internal|webpack|app):\/\/\/(?:\([^/]+\)\/)?(?:\.\/)?/, "")
     .replace(/^.*\/(?:site-packages|src)\//, "")
     .replace(/^(?:[A-Z]:)?\/.*\//i, "");
   const line = frame.lineNo;
   if (
-    !/^(?:[a-z0-9_-]+\/)*[a-z0-9_-]+\.py$/i.test(path) ||
-    path.length > 240 ||
+    !replayFile(path) ||
     !/^[a-zA-Z][a-zA-Z0-9_]{0,79}$/.test(frame.function) ||
     !Number.isSafeInteger(line) ||
     line < 1
@@ -201,8 +203,10 @@ export const demo: Incident = {
       "Reduce checkout latency by failing fast when the provider is slow.",
   },
 };
-export const clock = (time: string | number) =>
-  new Date(time).toISOString().slice(11, 19);
+export const clock = (time: string | number) => {
+  const date = new Date(time);
+  return Number.isFinite(date.getTime()) ? date.toISOString().slice(11, 19) : "—";
+};
 export function timeline(data: Incident) {
   const e = data.evidence;
   const list: {

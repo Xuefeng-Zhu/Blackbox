@@ -69,7 +69,7 @@ export function parsePlan(text: string, t: Target): Plan {
           (typeof v === "string" &&
             v.length <= 120 &&
             !/[\x00-\x1f]/.test(v)) ||
-          (typeof v === "number" && Number.isFinite(v) && Math.abs(v) <= 1e10)
+          (typeof v === "number" && Number.isFinite(v) && Math.abs(v) <= (t.frame.endsWith(".py") ? 1e10 : Number.MAX_SAFE_INTEGER))
         )
       )
         throw Error();

@@ -2,8 +2,8 @@
 
 - **Project:** Blackbox
 - **Event:** Build Break
-- **What it does:** Turns a Sentry frame and matching Entire checkpoint into a Python regression test and verifies a proposed validation rule in Daytona.
-- **Live app:** https://blackbox-buildbreak.vercel.app/demo
+- **What it does:** Uses Sentry and Entire evidence to generate regression tests for Python and TypeScript and verify candidate fixes in Daytona.
+- **Live app:** https://blackbox-buildbreak.vercel.app/
 - **Repo:** private
 - **Frontend:** Vercel
 - **Convex deployment:** https://terrific-fennec-195.convex.cloud
@@ -13,16 +13,16 @@
 - **Auth:** WorkOS (team mode only)
 - **AI models:** universal-3-pro, universal-2 (optional AssemblyAI transcription), gpt-6-luna (default for optional OpenAI questions)
 - **Started:** 2026-12-19T22:33:32Z
-- **Last updated:** 2026-12-20T04:28:00Z
+- **Last updated:** 2026-12-20T05:07:29Z
 
 ## Partner evidence
 
 - **Convex:** Syncs the demo verification result across clients and stores a team incident snapshot (`convex/schema.ts`, `convex/incidents.ts`, `components/Workspace.tsx`).
 - **WorkOS:** Optional team login with organization and admin checks, disabled in the public demo (`app/page.tsx`, `app/api/session/route.ts`, `convex/permissions.ts`, `convex/auth.config.ts`).
-- **AssemblyAI:** Transcribes questions from the public microphone, browser call and team workspace (`app/demo/OnCall.tsx`, `convex/demoVoice.ts`, `convex/voice.ts`).
+- **AssemblyAI:** Transcribes questions from the public microphone, browser call and team workspace (`components/TeamMode.tsx`, `app/demo/OnCall.tsx`, `convex/demoVoice.ts`, `convex/voice.ts`).
 - **Entire:** Reads local checkpoint metadata and links an imported session to a release by full commit SHA (`scripts/checkpoint.mjs`, `lib/incident.ts`, `convex/incidents.ts`).
 - **Sentry:** Optional manual import of an issue and its latest event for a configured project (`convex/incidents.ts`, `lib/incident.ts`).
-- **Daytona:** Runs the pinned module against a generated Python test and candidate input check from a voice command or button. Convex stores the checked results for the public report and Luna citations (`convex/daytona.ts`, `convex/replays.ts`, `app/demo/Daytona.tsx`).
+- **Daytona:** Tests a pinned Python or TypeScript module against a candidate input check from a voice command or button. Convex stores the checked results for the public report and Luna citations (`convex/daytona.ts`, `convex/replays.ts`, `app/demo/Daytona.tsx`).
 
 ## Log
 
@@ -71,6 +71,12 @@ Added shared run limits, timestamped results and tests for rejected source chang
 ### 2026-12-20 - 4eb8190
 Connected English and Mandarin on-call commands to the same six Daytona checks (`lib/voiceReplay.ts`, `app/demo/OnCall.tsx`, `convex/phone.ts`). Verified AssemblyAI transcription with synthetic audio in both languages. A browser call triggered a real sandbox and a second call spoke the shared result. The signed phone callback was tested with simulated providers only. No phone call was placed.
 
-### 2026-12-20 - working tree
+### 2026-12-20 - 815d167
 Captured a second controlled Sentry event from subscription proration at commit `8460b0c2`, linked to Entire checkpoint `ffbed540a910`. GPT-6 Luna generated a validation rule and test inputs, and Daytona reproduced ValueError at line 33 while preserving both normal results (`convex/daytona.ts`, `lib/replayPlan.ts`).
 Repeated the test using only the imported location and public source, without supplied arguments. A wrong-branch reproduction failed the line check. Numbering the target source helped the next run match. Added a public subscription example and team-scoped results with inspectable code and explicit labels for inferred inputs (`app/demo/period/page.tsx`, `components/Verification.tsx`).
+
+### 2026-12-20 - working tree
+Added a TypeScript runner that compares a direct Node call with a Next.js route in an isolated Daytona sandbox (`lib/typescriptReplay.ts`, `scripts/daytona-next/Dockerfile`).
+Reproduced a controlled Sentry RangeError in Blackbox’s own time formatter. GPT-6 Luna selected a date check. Both runtimes displayed an em dash for the invalid time and preserved both valid results. Verified the application fix against 13 inputs.
+The private self-test used two reviewed lines from Git revision `815d167` and a source digest. No Entire checkpoint was available for this revision. Team imports still require a matching checkpoint.
+Unified the workspace around two reviewed test events. Verified guest case switching, per-case exports, WorkOS sign-in to Team Mode and sign-out back to Demo Mode in a local browser (`components/Workspace.tsx`, `components/DemoMode.tsx`, `components/TeamMode.tsx`).

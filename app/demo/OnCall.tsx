@@ -47,7 +47,13 @@ export function OnCall({
   call: boolean;
   close: () => void;
 }) {
-  const briefing = chat.period
+  const scope = chat.scope;
+  const issue =
+    scope?.issue ?? (chat.period ? examples.period.issue : event.issue);
+  const samples = scope ? scope.samples : true;
+  const briefing = scope
+    ? scope.briefing
+    : chat.period
     ? "Sentry caught an invalid subscription period on line 33. To test a validation rule in Daytona, say, " +
       replayPhrase +
       "."
@@ -239,8 +245,7 @@ export function OnCall({
           </div>
           <h2 id="call-title">Blackbox on-call</h2>
           <p>
-            Incoming browser demo ·{" "}
-            {chat.period ? examples.period.issue : event.issue}
+            Incoming browser {scope ? "call" : "demo"} · {issue}
           </p>
           <p>
             Answer to hear the incident briefing. Your microphone stays off
@@ -276,8 +281,7 @@ export function OnCall({
                     ? latest?.model === "Daytona"
                       ? "Daytona · Voice command"
                       : "GPT-6 Luna · Live answer"
-                    : "Incident briefing · " +
-                      (chat.period ? examples.period.issue : event.issue)}
+                    : "Incident briefing · " + issue}
                 </b>
                 {answer && (
                   <p>
@@ -317,14 +321,19 @@ export function OnCall({
                     <Mic size={18} />
                     {answer ? "Ask a follow-up" : "Start recording"}
                   </button>
-                  {!chat.period && (
+                  {samples && !chat.period && (
                     <button onClick={() => start(true)}>
                       <AudioLines size={18} />
                       Transcribe sample
                     </button>
                   )}
                 </div>
-                {call ? (
+                {call && !samples ? (
+                  <div className={styles.command}>
+                    <strong>“{replayPhrase}.”</strong>
+                    <small>Say this to run the Daytona check for {issue}.</small>
+                  </div>
+                ) : call ? (
                   <div className={styles.command}>
                     <strong>“{replayPhrase}.”</strong>
                     <div className={styles.samples}>
@@ -341,6 +350,7 @@ export function OnCall({
                     </small>
                   </div>
                 ) : (
+                  samples &&
                   !chat.period && (
                     <small>
                       The sample uses the original 2.47 s clip. No microphone
@@ -418,7 +428,7 @@ export function OnCall({
             {error && <p role="alert">{error}</p>}
           </div>
           <small>
-            Public test data only. Omit private details.{" "}
+            {scope?.footer ?? "Public test data only. Omit private details."}{" "}
             {call ? "Your browser reads answers aloud." : ""}
           </small>
         </>

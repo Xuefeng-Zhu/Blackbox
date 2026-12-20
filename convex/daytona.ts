@@ -7,12 +7,17 @@ import { ConvexError, v } from "convex/values";
 import { action, type ActionCtx } from "./_generated/server";
 import { api, internal } from "./_generated/api";
 import { requireTeam } from "./permissions";
+import { replayFile } from "../lib/incident";
+import {
+  buildTypeScriptProgram,
+  tsInstructions,
+  withKnownCases,
+} from "../lib/typescriptReplay";
 import { controls, model } from "../lib/publicRun";
 import {
   publicTarget,
   targetKey,
   targetFor,
-  pythonFile,
   type Receipt,
   type Target,
 } from "../lib/replayTarget";
@@ -74,10 +79,17 @@ async function sources(t: Target) {
       throw Error();
   }
   const files: string[] = session.files_touched
-    .filter((f: unknown) => typeof f === "string" && pythonFile(f))
+    .filter((f: unknown) => typeof f === "string" && replayFile(f))
     .slice(0, 40);
   const test = files.find((f) =>
-    f.endsWith("/test_" + t.frame.split("/").pop()),
+    t.frame.endsWith(".py")
+      ? f.endsWith("/test_" + t.frame.split("/").pop())
+      : f.endsWith(
+          t.frame
+            .split("/")
+            .pop()!
+            .replace(/\.tsx?$/, ".test.ts"),
+        ),
   );
   const tests = test ? await read(base + test).catch(() => "") : "";
   return { source, digest, files, tests: tests.slice(0, 6000) };
@@ -108,6 +120,7 @@ export async function runReplay(
   const { startedAt } = slot;
   let stage = "verify the commit, checkpoint and source";
   try {
+    const ts = /\.tsx?$/.test(t.frame);
     const { source, digest, files, tests } = await sources(t);
     stage = "generate a valid regression test and input check";
     if (!process.env.OPENAI_API_KEY) throw Error();
@@ -120,7 +133,7 @@ export async function runReplay(
       model,
       store: false,
       max_output_tokens: 1800,
-      instructions: planInstructions,
+      instructions: ts ? tsInstructions : planInstructions,
       text: { format: planFormat },
       input: JSON.stringify({
         exception: t.error,
@@ -129,7 +142,7 @@ export async function runReplay(
         file: t.frame,
         commit: t.commit,
         checkpoint: t.checkpoint,
-        changedPythonFiles: files,
+        changedFiles: files,
         source: source
           .split("\n")
           .map(
@@ -146,22 +159,43 @@ export async function runReplay(
       }),
     });
     if (response.status !== "completed") throw Error();
-    const plan = parsePlan(response.output_text, t);
-    const program = buildProgram(source, t, plan);
+    const plan = parsePlan(
+      ts ? withKnownCases(response.output_text, t) : response.output_text,
+      t,
+    );
+    const program = ts
+      ? buildTypeScriptProgram(source, t, plan)
+      : { ...buildProgram(source, t, plan), outcome: plan.message };
     stage =
       "reproduce the exception and verify the proposed guard in isolation";
     const daytona = new Daytona({ apiKey });
     let output: string;
     try {
-      const sandbox = await daytona.v2.create({
+      const options = {
         networkPolicy: { blockAll: true },
-        lifecyclePolicy: { timeoutSeconds: 120, onTimeout: "delete" },
+        lifecyclePolicy: { timeoutSeconds: 120, onTimeout: "delete" as const },
         waitSeconds: 30,
-      });
+      };
+      const sandbox = ts
+        ? await daytona.v2.create("blackbox-next-16-5-3", options)
+        : await daytona.v2.create(options);
       try {
         const run = await sandbox.exec(
-          { argv: ["python3", "-I", "-c", program.script] },
-          { executionTimeoutSeconds: 15, timeoutSeconds: 22 },
+          {
+            argv: ts
+              ? [
+                  "node",
+                  "--enable-source-maps",
+                  "--input-type=module",
+                  "-e",
+                  program.script,
+                ]
+              : ["python3", "-I", "-c", program.script],
+          },
+          {
+            executionTimeoutSeconds: ts ? 45 : 15,
+            timeoutSeconds: ts ? 52 : 22,
+          },
         );
         if (run.exitCode !== 0 || run.stdout.length > 1500) throw Error();
         output = run.stdout;
@@ -184,7 +218,7 @@ export async function runReplay(
         return {
           code,
           original: t.error + " L" + t.line,
-          candidate: plan.message,
+          candidate: program.outcome,
         };
       const pair = pairs[i - 1];
       if (

@@ -85,4 +85,5 @@ test("answers distinguish observations, hypotheses and test results", () => {
     /no provider telemetry/,
   );
   assert.equal(clock(demo.time), "14:32:00");
+  assert.equal(clock(9000000000000000), "—");
 });

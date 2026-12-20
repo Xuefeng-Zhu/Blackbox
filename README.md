@@ -2,6 +2,12 @@
 
 Investigate a production error alongside the AI-assisted change that may have caused it. Blackbox separates release evidence from the results of a controlled test.
 
+[Open the workspace](https://blackbox-buildbreak.vercel.app/) to start in **Demo Mode** without signing in. Switch between **Coupon lookup** and [Subscription period](https://blackbox-buildbreak.vercel.app/#case=period). Each has its own evidence, questions and sandbox results. **Generate and test** runs Daytona. **Export Markdown** includes the selected investigation and its live questions, so review the file before sharing.
+
+**Team sign in** opens **Team Mode** for the configured WorkOS organization. The workspace displays the team's current incident or an empty state until an admin imports one. Signing out returns to Demo Mode.
+
+## Guided demo
+
 [Try the public investigation](https://blackbox-buildbreak.vercel.app/demo) without signing in. Inspect the captured coupon exception, compare the Sentry release with the [public commit](https://github.com/ffelten/orbit-billing/commit/29fe61172dd583f5adb0220c26563328f964ab38), play the original synthesized question, and inspect the recorded AssemblyAI transcript and GPT-6 Luna answers. Select an evidence citation to revisit its source. Compare three inputs and download the Markdown report.
 
 Choose **Try on-call → Answer** to hear a browser briefing. Select **Start recording**, ask a question and stop. Review or edit the AssemblyAI transcript and choose **Ask Luna** to hear the answer. Ask a follow-up or hang up to explore the cited evidence. The microphone next to the text field opens voice input directly. **Transcribe sample** runs the original clip through the same browser recorder and live services without microphone access.
@@ -15,8 +21,6 @@ Choose **AI decisions** to replay four Claude Code actions from the public [orbi
 The replay uses session 0 of Entire checkpoint `d6c619d8c184`. Its four records are numbered by line in `transcript.jsonl`. To verify the summaries locally, run `node --experimental-strip-types scripts/verify-replay.mjs /path/to/orbit-billing` with the source commit and the full `entire/checkpoints/v1` history available locally. Only summaries are included in the demo and its model context. This reads an existing public checkpoint and does not create a session in your Entire account.
 
 The replay uses reviewed test fields in `lib/publicRun.ts` and a PCM copy of the test clip in `public/demo/question.wav`. The English follow-up was recorded separately against the same incident. Two valid coupons were checked locally against the same revision. Only the rejected coupon generated a Sentry event. The public action cannot query team incidents. A live question or a fresh Daytona test can trigger paid inference.
-
-[Open the workspace](https://blackbox-buildbreak.vercel.app/) for the separate synthetic checkout simulation. Live imports and questions about private incidents require membership in the WorkOS test organization.
 
 ## Hosted demo
 
@@ -34,17 +38,25 @@ Deploy Convex functions separately from the frontend. Keep provider secrets in t
 
 ### Generate a test for an imported incident
 
-Set `REPLAY_GITHUB_REPO` on Convex to a trusted public GitHub repository in `owner/name` form. The hosted deployment uses `ffelten/orbit-billing`. An admin imports a Sentry issue and attaches the matching Entire metadata in **Integrations**. Open the team incident and select **Generate and test** or speak the replay command into the team microphone. Re-import older events if their saved snapshot lacks a frame. Team results are scoped to the configured organization and incident. Public visitors cannot select team records or supply a repository, command or program.
+Set `REPLAY_GITHUB_REPO` on Convex to a trusted public GitHub repository in `owner/name` form. The hosted deployment uses `ffelten/orbit-billing`. An admin imports a Sentry issue and attaches the matching Entire metadata in **Imports and on-call**. Open the team incident and select **Generate and test** or speak the replay command into the team microphone. Re-import older events if their saved snapshot lacks a frame. Team results are scoped to the configured organization and incident. Public visitors cannot select team records or supply a repository, command or program.
 
-1. The import keeps the exception type and innermost Python frame, excluding locals and request data. A unique touched file, full release SHA and matching checkpoint are required. For new team incidents Blackbox checks the commit trailer on GitHub and session zero in `entire/checkpoints/v1`. Public examples additionally pin the reviewed module digest.
-2. GPT-6 Luna receives the selected public source, a relevant test excerpt when available, changed Python paths, commit, checkpoint ID, exception type, function and line. It supplies three argument sets, a validation condition and an error hint. Blackbox constructs the Python regression test and a caller-side guard. Inferred inputs are labeled explicitly. No raw traceback, audio or Entire transcript is used in generation.
-3. Daytona runs a disposable Python sandbox with outbound traffic blocked. A restricted expression grammar excludes calls and statements from the guard. The original must raise the same exception in the same function at the same line. The candidate must reject that input and preserve both normal return values. These checks establish behavior on three inputs only. A successful comparison does not establish the cause, validate the whole repository, deploy code or authorize a production change.
+1. The import keeps the exception type and innermost Python or TypeScript frame, excluding locals and request data. A unique touched file, full release SHA and matching checkpoint are required. For new team incidents Blackbox checks the commit trailer on GitHub and session zero in `entire/checkpoints/v1`. Public examples additionally pin the reviewed module digest.
+2. GPT-6 Luna receives the selected public source, a relevant test excerpt when available, changed source paths, commit, checkpoint ID, exception type, function and line. It supplies three argument sets, a validation condition and an error hint. Blackbox constructs the regression test and a caller-side guard. Inferred inputs are labeled explicitly. No raw traceback, audio or Entire transcript is used in generation.
+3. Daytona runs a disposable sandbox with outbound traffic blocked. Python guards use a restricted expression grammar. TypeScript guards come from a list of supported predicates and an argument index. The original must raise the same exception in the same function at the same line. The candidate must handle that input and preserve both normal return values. These checks establish behavior on three inputs only. A successful comparison does not establish the cause, validate the whole repository, deploy code or authorize a production change.
 
-This first version targets self-contained, synchronous, top-level Python functions in small modules (up to 32,000 characters). Arguments must be flat JSON scalars or ISO strings for annotated datetime parameters. Source requiring a private checkout, extra dependencies, network access or a database may be unsupported. Use Python 3 alongside Node for the offline harness test in `npm run test:services`.
+Supported modules are self-contained and up to 32,000 characters. Python requires a synchronous top-level function and scalar keyword arguments, including ISO strings for annotated datetime parameters. Use Python 3 alongside Node for the offline tests in `npm run test:services`.
+
+### TypeScript and Next.js verification
+
+Build the test image once in the Daytona project used by Convex with `daytona image build blackbox-next-16-5-3 --context scripts/daytona-next`. The build context contains only the Dockerfile and ignore rules. Image builds and storage can incur charges.
+
+Use a source-mapped Sentry frame in a `.ts` or `.tsx` module with a named export. The runner accepts positional scalar arguments and scalar success results. It transpiles the module with source maps and checks the original exception, function and line in Node. It then runs the same six calls over HTTP through a temporary Next.js App Router endpoint bound to loopback. A mismatch fails verification. The sandbox does not install project dependencies, render React components, access team secrets or start the original application.
+
+For a controlled Blackbox self-test, we pinned lines 204–205 of `lib/incident.ts` at `815d167` with SHA-256 `a59f75aa220616672b18e8c7560fe7775b5b87906282a89944a13fb33df59efa`. A timestamp of 9,000,000,000,000,000 milliseconds triggered `RangeError` at line 205. The candidate displayed `—`. Both versions returned `00:00:00` and `14:32:11` for the two controls. This private test used a reviewed Git extract because the commit had no Entire checkpoint. It is separate from the two public examples.
 
 ### Optional real phone calls
 
-The public demo stays in the browser. An administrator can manually call one prearranged, consenting engineer from **Workspace → Integrations → Call engineer** after importing a team incident. Phone service is disabled by default. An incident import alone never places a call.
+The public demo stays in the browser. An administrator can manually call one prearranged, consenting engineer from **Team Mode → Imports and on-call → Call on-call engineer** after importing a team incident. Phone service is disabled by default. An incident import alone never places a call.
 
 1. Use a voice-capable Twilio number and an eligible recipient. Confirm costs, recording consent and the handling of incident data with the team before enabling calls.
 2. In the Convex deployment settings, configure `TWILIO_ACCOUNT_SID`, `TWILIO_AUTH_TOKEN`, `TWILIO_FROM_NUMBER` and `ONCALL_TO_NUMBER` (both numbers in E.164 format). Set a private six-digit `ONCALL_PIN` shared separately with the engineer. Keep all of these off the frontend. The integration uses the deployment's HTTPS `CONVEX_SITE_URL` for signed callbacks, plus the existing AssemblyAI and OpenAI keys.
@@ -66,12 +78,7 @@ CONVEX_AGENT_MODE=anonymous npm run dev
 
 The first run downloads the Convex local backend, writes local configuration to the ignored .env.local file and starts Next.js on [127.0.0.1:3000](http://127.0.0.1:3000). Use a fresh checkout without a previously configured Convex deployment for local-only development. Keep the process running while testing.
 
-1. Open **Replay incident**. Expand timeline events to inspect the simulated checkpoint, release and error.
-2. Ask **What changed?** or **How many errors?**. Guests use deterministic lookup. Signed-in team members with OpenAI enabled use the model identified under each answer.
-3. Open **Demo workspace → Copy room link** in a second tab. Choose **Verify fix** to compare the same simulated requests against three policies. Anyone with the room link can reset this result.
-4. Choose **Export** for a Markdown incident report. It contains the displayed incident and evidence. Review team reports before sharing them.
-
-All INC-042 records, including its abbreviated commit and checkpoint, are synthetic. The post-deploy fixture generates 40 requests per 30-second bucket for 18 minutes, with latencies chosen to reproduce the displayed distribution. The script counts 416 failures on the 300 ms policy, 149 with a one-second timeout and six with an additional retry. This is a controlled illustration, not a measurement of a production service. No code from a connected repository executes. No payments are made.
+Open the homepage and switch between the two incident tabs. The evidence comes from reviewed fixtures. Live questions, voice and sandbox verification require their respective Convex settings. Use **Export Markdown** to save the current case.
 
 ## Optional team workspace
 
@@ -82,8 +89,8 @@ The demo runs without accounts. Team mode keeps one current issue snapshot for o
 1. Copy `.env.blackbox.example` to `.env.blackbox.local`, set mode 600 and fill in the private file once. Keep the file out of Git and chat. Use the same WorkOS staging organization and Sentry project throughout. See the sections below for the fields. The local helper replaces the manual copying steps.
 2. With local Convex running, use `npm run check:local` for a presence check, then `npm run connect:local`. Only completed groups are piped to local Convex. The script skips empty fields and refuses conflicting backend values. For WorkOS it installs the JWT template and writes the public frontend settings to .env.development.local. Restart Next.js if needed.
 3. Supply a numeric `SENTRY_ISSUE_ID` and a local path in `ENTIRE_REPO`. The latest Sentry event must have a release with a full commit SHA. The optional `ENTIRE_COMMIT` restricts matching to that SHA. Run `npm run prepare:live` to check the release against a local Entire checkpoint. Review the resulting file in the Git-ignored .blackbox directory.
-4. In Integrations sign in as a WorkOS admin and sync that issue. Import the reviewed metadata file. Recheck the displayed release and checkpoint. On another signed-in client, select the team incident under Incidents.
-5. Record or upload a question such as “Which files changed and what evidence is still missing?” Check the AssemblyAI transcript, then send. Confirm the returned model ID and compare the citations with Sentry and Entire. A rule-based response or a simulated test does not pass this live check.
+4. Use **Team sign in** to sign in as a WorkOS admin and sync that issue. Import the reviewed metadata file. Recheck the displayed release and checkpoint. Check that the imported incident appears on a second signed-in client.
+5. Record a question such as “Which files changed and what evidence is still missing?” Check the AssemblyAI transcript, then send. Confirm the returned model ID and compare the citations with Sentry and Entire. A rule-based response or a simulated test does not pass this live check.
 
 ### OpenAI
 
@@ -94,11 +101,11 @@ Set `OPENAI_API_KEY` on the Convex backend, with permission to create Responses.
 1. Configure an AuthKit browser client with the application origin allowed for CORS, a redirect to the application root, and a sign-out redirect. Use the same hostname everywhere. The local default is `http://127.0.0.1:3000/`.
 2. Set `WORKOS_CLIENT_ID` and `WORKOS_ORG_ID` in the Convex backend environment. Enable the standard organization ID and role claims. The role slug for writes is `admin`.
 3. Copy `config/auth.config.ts.example` to `convex/auth.config.ts` after setting the client ID. Convex requires the variable as soon as it loads that file. The template configures WorkOS JWT verification for Convex.
-4. Add `NEXT_PUBLIC_WORKOS_CLIENT_ID` and `NEXT_PUBLIC_WORKOS_REDIRECT_URI` to the frontend environment and restart the development command. Only the public client ID and redirect URI belong in these variables. Use **Integrations** to sign in.
+4. Add `NEXT_PUBLIC_WORKOS_CLIENT_ID` and `NEXT_PUBLIC_WORKOS_REDIRECT_URI` to the frontend environment and restart the development command. Only the public client ID and redirect URI belong in these variables. Use **Team sign in**.
 
 ### Sentry
 
-Set backend variables `SENTRY_ORG` and `SENTRY_PROJECT` to the allowed slugs and `SENTRY_AUTH_TOKEN` to a read-only token for the issue and event APIs. Choose **Integrations → Sync issue** with a numeric Sentry issue ID. The backend requests [issue details](https://docs.sentry.io/api/events/retrieve-an-issue/) and the [latest event](https://docs.sentry.io/api/events/retrieve-an-issue-event/), then stores selected fields and available hourly counts. Sync again to refresh. This is manual import, with no background monitoring. Titles and file paths can still contain sensitive content.
+Set backend variables `SENTRY_ORG` and `SENTRY_PROJECT` to the allowed slugs and `SENTRY_AUTH_TOKEN` to a read-only token for the issue and event APIs. Choose **Imports and on-call → Sync issue** with a numeric Sentry issue ID. The backend requests [issue details](https://docs.sentry.io/api/events/retrieve-an-issue/) and the [latest event](https://docs.sentry.io/api/events/retrieve-an-issue-event/), then stores selected fields and available hourly counts. Sync again to refresh. This is manual import, with no background monitoring. Titles and file paths can still contain sensitive content.
 
 ### Entire
 
@@ -108,11 +115,11 @@ Use a checkout with a local [Entire checkpoint](https://github.com/entireio/cli)
 node --experimental-strip-types scripts/checkpoint.mjs /path/to/checkout HEAD 0 > /tmp/blackbox-metadata.json
 ```
 
-Alternatively supply an explicit commit SHA and session index. The script reads the commit trailer and local checkpoint metadata from the Git refs or v1 branch layout. It never reads the prompt or transcript. Inspect the exported JSON before selecting it in **Integrations**. You can also import session metadata.json directly if it contains the commit SHA. Blackbox retains the checkpoint ID, agent, full commit, timestamp, up to 40 paths and an optional intent excerpt. A link requires a complete SHA in the Sentry release string. The uploaded file is an admin assertion, not proof of origin or causation.
+Alternatively supply an explicit commit SHA and session index. The script reads the commit trailer and local checkpoint metadata from the Git refs or v1 branch layout. It never reads the prompt or transcript. Inspect the exported JSON before selecting it in **Imports and on-call**. You can also import session metadata.json directly if it contains the commit SHA. Blackbox retains the checkpoint ID, agent, full commit, timestamp, up to 40 paths and an optional intent excerpt. A link requires a complete SHA in the Sentry release string. The uploaded file is an admin assertion, not proof of origin or causation.
 
 ### AssemblyAI
 
-Set `ASSEMBLYAI_API_KEY` in the Convex backend. Signed-in organization members can tap the microphone to record a question, then tap again to stop. Recording stops automatically after 20 seconds. The clip goes to AssemblyAI for transcription. Alternatively attach a short audio file under 1.5 MB. Review the text before sending a question. Blackbox does not save the clip or transcript in its database.
+Set `ASSEMBLYAI_API_KEY` in the Convex backend. Signed-in organization members can tap the microphone to record a question, then tap again to stop. Recording stops automatically after 20 seconds. The clip goes to AssemblyAI for transcription. Review the text before sending a question. Blackbox does not save the clip or transcript in its database.
 
 ## Verification
 
@@ -125,4 +132,4 @@ npm run build
 node --test tests/local.mjs
 ```
 
-The integration tests use a disposable demo room and a separate realtime subscriber. The service tests use an in-memory Convex backend, simulated identities and mocked HTTP responses. Set BLACKBOX_TEST_METADATA to a reviewed Entire session metadata file to exercise the same flow with real metadata. The automated suite does not use external partner accounts. The patch simulator is only enabled on INC-042. For team incidents the report explicitly leaves reproduction open.
+The integration tests use a disposable demo room and a separate realtime subscriber. The service tests use an in-memory Convex backend, simulated identities and mocked HTTP responses. Set BLACKBOX_TEST_METADATA to a reviewed Entire session metadata file to exercise the same flow with real metadata. The automated suite does not use external partner accounts. The synthetic INC-042 simulation remains an offline test fixture. The workspace reports verification only when a matching receipt is available.
