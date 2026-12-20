@@ -1,5 +1,5 @@
 "use client";
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useState } from "react";
 import Link from "next/link";
 import { useQuery } from "convex/react";
 import {
@@ -11,6 +11,37 @@ import {
   Play,
   X,
 } from "lucide-react";
+import { Alert, AlertDescription } from "@/components/ui/alert";
+import { Avatar, AvatarFallback } from "@/components/ui/avatar";
+import { Button } from "@/components/ui/button";
+import {
+  Dialog,
+  DialogContent,
+  DialogDescription,
+  DialogFooter,
+  DialogHeader,
+  DialogTitle,
+  DialogTrigger,
+} from "@/components/ui/dialog";
+import {
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuGroup,
+  DropdownMenuItem,
+  DropdownMenuLabel,
+  DropdownMenuRadioGroup,
+  DropdownMenuRadioItem,
+  DropdownMenuSeparator,
+  DropdownMenuTrigger,
+} from "@/components/ui/dropdown-menu";
+import {
+  Table,
+  TableBody,
+  TableCell,
+  TableHead,
+  TableRow,
+} from "@/components/ui/table";
+import { cn } from "@/lib/utils";
 import { api } from "@/convex/_generated/api";
 import { caseIds, demoCases, readCase, type CaseId } from "@/lib/demoCases";
 import DemoMode from "./DemoMode";
@@ -25,8 +56,6 @@ type Account = { signedIn: boolean; toggle: () => void };
 export default function Workspace({ account }: { account?: Account }) {
   const settings = useQuery(api.incidents.settings);
   const team = !!account?.signedIn;
-  const dialog = useRef<HTMLDialogElement>(null);
-  const navRef = useRef<HTMLElement>(null);
   const [menu, setMenu] = useState(false);
   const [current, setCurrent] = useState<CaseId>("coupon");
   const [notice, setNotice] = useState("");
@@ -40,23 +69,6 @@ export default function Workspace({ account }: { account?: Account }) {
       window.removeEventListener("hashchange", sync);
     };
   }, []);
-  useEffect(() => {
-    if (!menu) return;
-    const close = (e: Event) => {
-      if (
-        e instanceof KeyboardEvent
-          ? e.key === "Escape"
-          : !navRef.current?.contains(e.target as Node)
-      )
-        setMenu(false);
-    };
-    document.addEventListener("pointerdown", close);
-    document.addEventListener("keydown", close);
-    return () => {
-      document.removeEventListener("pointerdown", close);
-      document.removeEventListener("keydown", close);
-    };
-  }, [menu]);
   function choose(id: CaseId) {
     // Keeps a joined demo room in the fragment.
     selectCase(id);
@@ -89,12 +101,12 @@ export default function Workspace({ account }: { account?: Account }) {
   ];
   return (
     <div className="ws">
-      <header>
-        <nav ref={navRef}>
+      <header className="border-b bg-background">
+        <nav aria-label="Workspace" className="ws-bar">
           <Link
             href="/"
             prefetch={false}
-            className="brand"
+            className="ws-brand"
             onClick={(e) => {
               // Back to the landing page in place; Back returns to the case.
               if (e.metaKey || e.ctrlKey || e.shiftKey || e.button) return;
@@ -113,101 +125,172 @@ export default function Workspace({ account }: { account?: Account }) {
             </svg>
             BLACKBOX
           </Link>
-          <button
-            className="nav active"
+          <Button
+            variant="ghost"
+            className={cn(tab, "ws-tab-active")}
+            aria-current="page"
             aria-haspopup="menu"
             aria-expanded={menu}
-            onClick={() => setMenu(!menu)}
+            onClick={() => setMenu(true)}
           >
             Incidents
-          </button>
-          <button className="nav" onClick={() => dialog.current?.showModal()}>
-            Integrations
-          </button>
-          <button
-            className="btn workspace"
-            aria-haspopup="menu"
-            aria-expanded={menu}
-            onClick={() => setMenu(!menu)}
-          >
-            {team ? "Team" : "Demo"} workspace <ChevronDown size={16} />
-          </button>
-          <button
-            className="avatar"
-            aria-label="Workspace menu"
-            onClick={() => setMenu(!menu)}
-          >
-            {team ? "T" : "D"}
-          </button>
-          {menu && (
-            <div className="ws-menu" role="menu">
+          </Button>
+          <Dialog>
+            <DialogTrigger asChild>
+              <Button variant="ghost" className={tab}>
+                Integrations
+              </Button>
+            </DialogTrigger>
+            <DialogContent>
+              <DialogHeader className="pr-8">
+                <DialogTitle>Integrations</DialogTitle>
+                <DialogDescription className="leading-normal">
+                  {team
+                    ? "Team Mode reads only your organization's imported incident. Admins import from Sentry, attach Entire metadata and start Daytona runs."
+                    : "Demo Mode uses three controlled test events. Two link public Entire checkpoints. BB-CLOCK uses a reviewed Git extract kept on the server. No credentials are needed."}
+                </DialogDescription>
+              </DialogHeader>
+              <Table className="text-sm">
+                <TableBody className="border-t">
+                  {statuses.map(([name, status]) => (
+                    <TableRow key={name}>
+                      <TableHead
+                        scope="row"
+                        className="h-auto py-2.5 pl-0 font-semibold text-foreground"
+                      >
+                        {name}
+                      </TableHead>
+                      <TableCell className="py-2.5 pr-0 text-right text-[13px] text-muted-foreground">
+                        {status}
+                      </TableCell>
+                    </TableRow>
+                  ))}
+                </TableBody>
+              </Table>
+              {canSignIn ? (
+                <Button
+                  variant="outline"
+                  className="w-fit"
+                  onClick={account.toggle}
+                >
+                  {team ? "Sign out" : "Sign in with WorkOS"}
+                </Button>
+              ) : (
+                <p className="text-sm text-muted-foreground">
+                  To enable Team Mode, follow the WorkOS setup in README.md. No
+                  credentials are needed for Demo Mode.
+                </p>
+              )}
+              <DialogFooter className="items-center gap-1.5 border-t pt-4 text-[13px] text-muted-foreground sm:justify-start">
+                <Check size={15} aria-hidden />{" "}
+                {team ? "Team Mode · isolated" : "Demo Mode"}
+              </DialogFooter>
+            </DialogContent>
+          </Dialog>
+          <DropdownMenu open={menu} onOpenChange={setMenu}>
+            <DropdownMenuTrigger asChild>
+              <Button
+                variant="outline"
+                className="ws-workspace"
+                aria-label={(team ? "Team" : "Demo") + " workspace menu"}
+              >
+                <span className="ws-workspace-label">
+                  {team ? "Team" : "Demo"} workspace
+                </span>
+                <ChevronDown data-icon="inline-end" aria-hidden />
+                <Avatar className="ws-avatar" aria-hidden>
+                  <AvatarFallback>{team ? "T" : "D"}</AvatarFallback>
+                </Avatar>
+              </Button>
+            </DropdownMenuTrigger>
+            <DropdownMenuContent
+              align="end"
+              className="w-[min(360px,calc(100vw-20px))]"
+            >
               {team ? (
-                <>
-                  <small>Team workspace · isolated</small>
-                  <p>
+                <DropdownMenuGroup>
+                  <DropdownMenuLabel>
+                    Team workspace · isolated
+                  </DropdownMenuLabel>
+                  <p className="px-2.5 pb-1.5 text-[13px] text-foreground/80">
                     Only your organization&apos;s imported incident is shown.
                   </p>
-                </>
+                </DropdownMenuGroup>
               ) : (
                 <>
-                  <small>Demo incidents</small>
-                  {caseIds.map((id) => (
-                    <button
-                      key={id}
-                      role="menuitemradio"
-                      aria-checked={id === current}
-                      onClick={() => choose(id)}
+                  <DropdownMenuGroup>
+                    <DropdownMenuLabel>Demo incidents</DropdownMenuLabel>
+                    <DropdownMenuRadioGroup
+                      value={current}
+                      onValueChange={(v) => {
+                        const id = caseIds.find((c) => c === v);
+                        if (id) choose(id);
+                      }}
                     >
-                      <span>
-                        <b>{demoCases[id].title}</b>
-                        <em>
-                          {demoCases[id].issue} · {demoCases[id].error} ·{" "}
-                          {demoCases[id].language}
-                        </em>
-                      </span>
-                      {id === current && <Check size={16} />}
-                    </button>
-                  ))}
-                  <hr />
-                  <button role="menuitem" onClick={share}>
-                    <Link2 size={16} /> Copy link to this case
-                  </button>
-                  <Link
-                    role="menuitem"
-                    href={demoCases[current].guide ?? "/demo"}
-                    prefetch={false}
-                  >
-                    <Play size={15} /> Guided walkthrough
-                  </Link>
+                      {caseIds.map((id) => (
+                        <DropdownMenuRadioItem key={id} value={id}>
+                          <span className="grid min-w-0 gap-px">
+                            <b className="font-semibold">
+                              {demoCases[id].title}
+                            </b>
+                            <em className="font-mono text-[11.5px] not-italic text-muted-foreground">
+                              {demoCases[id].issue} · {demoCases[id].error} ·{" "}
+                              {demoCases[id].language}
+                            </em>
+                          </span>
+                        </DropdownMenuRadioItem>
+                      ))}
+                    </DropdownMenuRadioGroup>
+                  </DropdownMenuGroup>
+                  <DropdownMenuSeparator />
+                  <DropdownMenuGroup>
+                    <DropdownMenuItem onSelect={share}>
+                      <Link2 aria-hidden /> Copy link to this case
+                    </DropdownMenuItem>
+                    <DropdownMenuItem asChild>
+                      <Link
+                        href={demoCases[current].guide ?? "/demo"}
+                        prefetch={false}
+                      >
+                        <Play aria-hidden /> Guided walkthrough
+                      </Link>
+                    </DropdownMenuItem>
+                  </DropdownMenuGroup>
                 </>
               )}
               {canSignIn && (
                 <>
-                  <hr />
-                  <button
-                    role="menuitem"
-                    onClick={() => {
-                      setMenu(false);
-                      account.toggle();
-                    }}
-                  >
-                    {team ? <LogOut size={16} /> : <LogIn size={16} />}
-                    {team ? "Sign out" : "Team sign in with WorkOS"}
-                  </button>
+                  <DropdownMenuSeparator />
+                  <DropdownMenuGroup>
+                    <DropdownMenuItem onSelect={() => account.toggle()}>
+                      {team ? <LogOut aria-hidden /> : <LogIn aria-hidden />}
+                      {team ? "Sign out" : "Team sign in with WorkOS"}
+                    </DropdownMenuItem>
+                  </DropdownMenuGroup>
                 </>
               )}
-            </div>
-          )}
+            </DropdownMenuContent>
+          </DropdownMenu>
         </nav>
       </header>
-      <main>
+      <main className="ws-content">
         {notice && (
-          <p className="ws-notice" role="status">
-            {notice}
-            <button aria-label="Dismiss" onClick={() => setNotice("")}>
-              <X size={15} />
-            </button>
-          </p>
+          <Alert
+            variant="success"
+            role="status"
+            className="mt-4 flex items-center justify-between gap-3 py-2.5"
+          >
+            <AlertDescription>{notice}</AlertDescription>
+            <Button
+              variant="ghost"
+              size="icon-xs"
+              aria-label="Dismiss"
+              className="hover:bg-success/10"
+              onClick={() => setNotice("")}
+            >
+              <X aria-hidden />
+            </Button>
+          </Alert>
         )}
         {team ? (
           <TeamMode settings={settings} signOut={account!.toggle} />
@@ -215,42 +298,10 @@ export default function Workspace({ account }: { account?: Account }) {
           <DemoMode openCases={() => setMenu(true)} />
         )}
       </main>
-      <dialog ref={dialog}>
-        <div className="row">
-          <h2>Integrations</h2>
-          <button
-            aria-label="Close"
-            className="icon"
-            onClick={() => dialog.current?.close()}
-          >
-            <X />
-          </button>
-        </div>
-        <p>
-          {team
-            ? "Team Mode reads only your organization's imported incident. Admins import from Sentry, attach Entire metadata and start Daytona runs."
-            : "Demo Mode uses three controlled test events. Two link public Entire checkpoints. BB-CLOCK uses a reviewed Git extract kept on the server. No credentials are needed."}
-        </p>
-        {statuses.map(([name, status]) => (
-          <div className="integration" key={name}>
-            <b>{name}</b>
-            <span>{status}</span>
-          </div>
-        ))}
-        {canSignIn ? (
-          <button className="btn" onClick={account.toggle}>
-            {team ? "Sign out" : "Sign in with WorkOS"}
-          </button>
-        ) : (
-          <p>
-            To enable Team Mode, follow the WorkOS setup in README.md. No
-            credentials are needed for Demo Mode.
-          </p>
-        )}
-        <div className="dialogFooter">
-          <Check size={15} /> {team ? "Team Mode · isolated" : "Demo Mode"}
-        </div>
-      </dialog>
     </div>
   );
 }
+
+// Header tabs: underlined in orange when active.
+const tab =
+  "ws-tab h-full rounded-none px-1 text-[15px] font-medium hover:bg-transparent hover:text-foreground";

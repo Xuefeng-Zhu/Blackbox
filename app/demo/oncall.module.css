@@ -1,34 +1,14 @@
-.mic {
-  width: 38px;
-  height: 38px;
-  border-radius: 9px;
-  background: #f5f4f1;
-  color: #323337;
-  flex-shrink: 0;
-}
-.mic:hover:not(:disabled) {
-  background: #ffeadc;
-  color: #9e3c04;
-}
-button.launch {
-  display: inline-flex;
-  white-space: nowrap;
-  align-items: center;
-  gap: 5px;
-  color: #116449;
-  font-size: 13px;
-  min-height: 25px;
-}
-button.launch:hover {
-  text-decoration: underline;
-}
+/* Voice dialog (native <dialog>, kept for the audio lifecycle: showModal,
+   Escape via onCancel and cleanup on close). Controls inside are shadcn
+   primitives without portals; this file lays out the panel only. */
 dialog.panel {
   position: fixed;
   inset: 0;
   margin: auto;
   padding: 22px 24px 24px;
   width: min(460px, calc(100vw - 28px));
-  border-radius: 20px;
+  border: 1px solid hsl(var(--border));
+  border-radius: 12px;
   max-height: 90dvh;
   overflow: auto;
   background: #fff;
@@ -40,18 +20,13 @@ dialog.panel {
   background: #10121680;
   backdrop-filter: blur(5px);
 }
-.panel header {
+.head {
   display: flex;
   align-items: center;
   justify-content: space-between;
-  border: 0;
-  background: none;
-  padding: 0;
   margin: 0 0 18px;
-  position: static;
-  height: auto;
 }
-.panel header b,
+.head b,
 .brief b {
   display: flex;
   align-items: center;
@@ -61,14 +36,10 @@ dialog.panel {
     monospace;
   color: #1c654c;
 }
-.panel header button {
-  min-width: 36px;
-  padding: 0;
-  background: #fff1eb;
-  color: #ac310d;
-}
 .panel h2 {
   font-size: 25px;
+  font-weight: 720;
+  line-height: 1.15;
   letter-spacing: -0.04em;
   margin: 8px 0;
 }
@@ -112,37 +83,12 @@ dialog.panel {
   flex-wrap: wrap;
   margin: 18px 0 0;
 }
-.panel button {
-  font-size: 14px;
-  font-weight: 600;
-  min-height: 38px;
-  padding: 8px 12px;
-  border-radius: 10px;
-  background: #f3f3f2;
-}
-.panel button:disabled {
-  opacity: 0.5;
-}
-.panel button.pickup {
-  color: white;
-  background: #14634c;
-}
-.panel button.main {
-  color: #fff;
-  background: #17181b;
-}
 .panel .brief {
   background: #f3f6f4;
   padding: 15px;
-  border-radius: 12px;
+  border-radius: 8px;
   margin: 15px 0;
   overflow-wrap: anywhere;
-}
-.brief button {
-  background: transparent;
-  color: #1b5541;
-  padding: 0;
-  min-height: 28px;
 }
 .panel .rec,
 .panel [role="alert"] {
@@ -152,35 +98,16 @@ dialog.panel {
 .body {
   margin: 12px 0 18px;
 }
-.body textarea {
-  font: inherit;
-  resize: vertical;
-  width: 100%;
-  padding: 10px 12px;
-  border-radius: 10px;
-  border: 1px solid #b9bbb8;
-  margin-top: 9px;
-  background: #fcfcfb;
-}
 @media (max-width: 650px) {
   dialog.panel {
     padding: 18px;
   }
-  .mic {
-    width: 32px;
-  }
-  button.launch {
-    font-size: 12px;
-  }
-  .row button {
+  .row > * {
     flex: auto;
-  }
-  .body textarea {
-    font-size: 16px;
   }
 }
 .command {
-  border-top: 1px solid #e5e5e7;
+  border-top: 1px solid hsl(var(--border));
   padding-top: 14px;
   margin-top: 15px;
   display: grid;
@@ -190,17 +117,9 @@ dialog.panel {
 .command strong {
   font-size: 14px;
 }
-.command button {
-  color: #14634c;
-  background: #edf6f1;
-  display: inline-flex;
-  align-items: center;
-  gap: 7px;
-}
 .command small {
   margin-top: 0;
 }
-
 .samples {
   display: flex;
   flex-wrap: wrap;
@@ -211,8 +130,8 @@ dialog.panel {
   display: grid;
   gap: 10px;
   border: 1px solid #f0c9b0;
-  background: #fffaf6;
-  border-radius: 12px;
+  background: hsl(var(--brand-soft));
+  border-radius: 8px;
   padding: 14px;
   min-width: 0;
 }
@@ -243,11 +162,10 @@ dialog.panel {
   display: flex;
   align-items: flex-start;
   gap: 8px;
-  font-size: 13px;
   color: #42444e;
 }
-.optIn input {
-  margin-top: 3px;
+.optIn > button {
+  margin-top: 2px;
 }
 .change {
   font-size: 16px;
@@ -265,15 +183,6 @@ dialog.panel {
     monospace;
   color: #6a6b73;
 }
-button.link {
-  display: inline;
-  min-width: 0;
-  padding: 0;
-  background: none;
-  color: #9e3c04;
-  font-weight: 600;
-  text-decoration: underline;
-}
 @media (max-width: 420px) {
   .preview dl {
     grid-template-columns: minmax(0, 1fr);
@@ -286,8 +195,8 @@ button.link {
 .live {
   display: grid;
   gap: 10px;
-  border: 1px solid #e2e2e6;
-  border-radius: 12px;
+  border: 1px solid hsl(var(--border));
+  border-radius: 8px;
   padding: 14px;
   background: #fff;
   min-width: 0;
@@ -308,32 +217,20 @@ button.link {
     monospace;
   color: #1c654c;
 }
-.livePill {
-  font:
-    600 11.5px var(--mono),
-    monospace;
-  border-radius: 999px;
-  padding: 3px 9px;
-  background: #f1f1f2;
-  color: #3b3c43;
+/* Phase colours on the status badge. */
+.live .connecting,
+.live .thinking,
+.live .applying {
+  background: hsl(var(--status-investigating-soft));
+  color: hsl(var(--status-investigating));
 }
-.offer,
-.ended {
-  background: #f1f1f2;
+.live .listening {
+  background: hsl(var(--success-soft));
+  color: hsl(var(--success));
 }
-.connecting,
-.thinking,
-.applying {
-  background: #fff1c9;
-  color: #7a5200;
-}
-.listening {
-  background: #d7f9e7;
-  color: #165d39;
-}
-.speaking {
-  background: #ffe7dc;
-  color: #a83400;
+.live .speaking {
+  background: hsl(var(--status-open-soft));
+  color: hsl(var(--status-open));
 }
 .consent {
   margin: 0;
@@ -345,19 +242,14 @@ button.link {
   gap: 6px;
   margin: 0;
   padding: 10px 12px;
-  list-style: none;
   max-height: 200px;
   overflow-y: auto;
   background: #f8f8f8;
-  border-radius: 10px;
+  border-radius: 8px;
   font-size: 14px;
 }
 .captions li {
-  display: block;
   overflow-wrap: anywhere;
-}
-.captions li:before {
-  content: none;
 }
 .captions b {
   font:
@@ -371,10 +263,6 @@ button.link {
 .partial {
   color: #8a8b93;
   font-style: italic;
-}
-button.endCall {
-  background: #fff1eb;
-  color: #ac310d;
 }
 .liveNote {
   margin: 0;
@@ -409,19 +297,14 @@ button.endCall {
   gap: 6px;
   margin: 0;
   padding: 0;
-  list-style: none;
 }
 .tryList li {
-  display: block;
   min-width: 0;
   padding: 3px 9px;
   border-radius: 999px;
   background: #edf6f1;
   color: #14634c;
   overflow-wrap: anywhere;
-}
-.tryList li:before {
-  content: none;
 }
 .tryList small {
   margin-top: 0;

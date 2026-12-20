@@ -17,8 +17,6 @@ import Workspace from "@/components/Workspace";
 import Landing from "@/components/landing/Landing";
 import { gateScript, navigateEvent, workspaceIntent } from "@/lib/route";
 import { HostedWorkspace, useHostedAuth } from "./hosted";
-// Luna, on-call and evidence styles are shared with the guided demo pages.
-import "./demo/demo.css";
 
 const url = process.env.NEXT_PUBLIC_CONVEX_URL;
 const client = url ? new ConvexReactClient(url) : null;

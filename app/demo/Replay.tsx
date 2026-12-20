@@ -33,6 +33,9 @@ import {
 import { Luna, EvidenceText, useDemoChat } from "./Luna";
 import { Daytona, useDaytona } from "./Daytona";
 import DecisionReplay from "./DecisionReplay";
+import { Button } from "@/components/ui/button";
+import { Card } from "@/components/ui/card";
+import { ToggleGroup, ToggleGroupItem } from "@/components/ui/toggle-group";
 import waveform from "./waveform.json";
 
 const steps = [
@@ -66,7 +69,10 @@ function Player({ reveal }: { reveal: () => void }) {
           }
           onEnded={reveal}
         />
-        <button
+        <Button
+          variant="brand"
+          size="icon"
+          className="size-12 shrink-0 rounded-full text-[#171719] hover:bg-[#ffa87c] max-[650px]:size-10"
           aria-label={playing ? "Pause question" : "Play question"}
           onClick={() => {
             const el = audio.current!;
@@ -74,8 +80,12 @@ function Player({ reveal }: { reveal: () => void }) {
             else void el.play().catch(() => setFailed(true));
           }}
         >
-          {playing ? <Pause /> : <Play fill="currentColor" />}
-        </button>
+          {playing ? (
+            <Pause className="size-5" aria-hidden />
+          ) : (
+            <Play className="size-5" fill="currentColor" aria-hidden />
+          )}
+        </Button>
         <div aria-hidden="true" className="wave">
           {waveform.map((height, i) => (
             <i
@@ -88,10 +98,14 @@ function Player({ reveal }: { reveal: () => void }) {
             />
           ))}
         </div>
-        <time>2.47 s</time>
+        <time className="font-mono text-[13px] max-[650px]:text-[11px]">
+          2.47 s
+        </time>
       </div>
       {failed && (
-        <p role="status">Audio unavailable. Read the transcript below.</p>
+        <p role="status" className="small">
+          Audio unavailable. Read the transcript below.
+        </p>
       )}
     </>
   );
@@ -161,31 +175,38 @@ export default function Replay() {
       : steps[step + 1]?.name;
   return (
     <div className="replay">
-      <header>
-        <nav>
-          <Link href="/" prefetch={false} className="brand">
+      <header className="replay-header">
+        <nav aria-label="Demo" className="replay-bar">
+          <Link href="/" prefetch={false} className="replay-brand">
             <span aria-hidden /> BLACKBOX
           </Link>
           <span className="demo-tag">Public demo</span>
-          <Link className="work-link" prefetch={false} href="/">
-            Workspace <ArrowUpRight size={16} />
-          </Link>
+          <Button asChild variant="ghost" size="sm" className="work-link">
+            <Link prefetch={false} href="/">
+              Workspace <ArrowUpRight data-icon="inline-end" aria-hidden />
+            </Link>
+          </Button>
         </nav>
       </header>
-      <main>
+      <main className="replay-main">
         <div className="case-id">
           <span /> {event.issue} <b>/</b> DEC 19, 2026
         </div>
         <div className="case-title">
           <h1>Why did the coupon fail?</h1>
-          <button className="btn restart" aria-label="Restart" onClick={reset}>
-            <RotateCcw />
-            Restart
-          </button>
+          <Button
+            variant="outline"
+            className="restart"
+            aria-label="Restart"
+            onClick={reset}
+          >
+            <RotateCcw data-icon="inline-start" aria-hidden />
+            <span className="restart-label">Restart</span>
+          </Button>
         </div>
         <p className="intro">
           Explore this incident or{" "}
-          <Link href="/demo/period" style={{ textDecoration: "underline" }}>
+          <Link href="/demo/period" className="underline underline-offset-2">
             test a subscription billing error in Daytona
           </Link>
           .
@@ -201,21 +222,33 @@ export default function Replay() {
             </div>
             <div className="rail">
               {steps.map(({ name, source, icon: Icon }, i) => (
-                <button
+                <Button
                   key={name}
+                  variant="ghost"
+                  className="rail-step"
                   onClick={() => go(i)}
                   aria-label={name}
                   aria-current={step === i ? "step" : undefined}
                 >
                   <span className="rail-icon">
-                    {visited.includes(i) && step !== i ? <Check /> : <Icon />}
+                    {visited.includes(i) && step !== i ? (
+                      <Check aria-hidden />
+                    ) : (
+                      <Icon aria-hidden />
+                    )}
                   </span>
-                  <span>
+                  <span className="min-w-0">
                     <b>{name}</b>
                     <small>{source}</small>
                   </span>
-                  {step === i && <ChevronRight size={16} />}
-                </button>
+                  {step === i && (
+                    <ChevronRight
+                      size={16}
+                      aria-hidden
+                      className="rail-chevron"
+                    />
+                  )}
+                </Button>
               ))}
             </div>
             <p className="rail-note">
@@ -223,12 +256,17 @@ export default function Replay() {
               selected test evidence is shared here.
             </p>
           </aside>
-          <section className="case-panel" key={run}>
+          <Card
+            role="region"
+            aria-label="Investigation step"
+            className="case-panel"
+            key={run}
+          >
             <div className="step-body">
               <div className="stage-label">
                 0{step + 1} &nbsp;/&nbsp; {steps[step].source}
               </div>
-              <h2 ref={heading} tabIndex={-1}>
+              <h2 ref={heading} tabIndex={-1} className="step-title">
                 {
                   [
                     event.error,
@@ -245,8 +283,8 @@ export default function Replay() {
                     A controlled checkout sent an unrecognized coupon to Orbit
                     Billing. Sentry captured one exception.
                   </p>
-                  <div className="trace">
-                    <div className="trace-title">
+                  <div className="bb-trace">
+                    <div className="bb-trace-title">
                       <span>
                         <FileCode2 size={17} />
                         {event.frame}
@@ -270,12 +308,12 @@ export default function Replay() {
                         <em>22</em>
                         {'    msg = f"unknown coupon code: {code!r}"'}
                       </span>
-                      <span className="raised">
+                      <span className="bb-raised">
                         <em>23</em>
                         {"    "}raise UnknownCouponError(msg)
                       </span>
                     </pre>
-                    <div className="exception">
+                    <div className="bb-exception">
                       <CircleAlert size={18} />
                       unknown coupon code: &apos;{event.coupon}&apos;
                     </div>
@@ -296,9 +334,14 @@ export default function Replay() {
                       </dd>
                     </div>
                   </dl>
-                  <button className="back" onClick={() => go(4)}>
-                    Test a checkout fix in Daytona <ArrowRight size={15} />
-                  </button>
+                  <Button
+                    variant="ghost"
+                    className="back"
+                    onClick={() => go(4)}
+                  >
+                    Test a checkout fix in Daytona{" "}
+                    <ArrowRight data-icon="inline-end" aria-hidden />
+                  </Button>
                 </>
               )}
               {step === 1 && (
@@ -380,17 +423,23 @@ export default function Replay() {
                         <strong>{voice.transcript}</strong>
                         <div className="voice-options">
                           {!answered && (
-                            <button onClick={() => revealVoice(true)}>
+                            <Button
+                              variant="link"
+                              size="inline"
+                              onClick={() => revealVoice(true)}
+                            >
                               Show recorded answer
-                            </button>
+                            </Button>
                           )}
                           {(answered || askedVoice) && (
-                            <button
+                            <Button
+                              variant="link"
+                              size="inline"
                               disabled={!!chat.pending}
                               onClick={() => void chat.ask(voice.transcript)}
                             >
                               Ask Luna live
-                            </button>
+                            </Button>
                           )}
                         </div>
                       </div>
@@ -406,20 +455,25 @@ export default function Replay() {
               )}
               {step === 3 && (
                 <>
-                  <div className="langs">
+                  <ToggleGroup
+                    type="single"
+                    variant="outline"
+                    size="sm"
+                    aria-label="Answer language"
+                    className="choices"
+                    value={lang}
+                    onValueChange={(l) => {
+                      if (l !== "en" && l !== "zh") return;
+                      setLang(l);
+                      setDownloaded(false);
+                    }}
+                  >
                     {(["en", "zh"] as const).map((l) => (
-                      <button
-                        key={l}
-                        aria-pressed={lang === l}
-                        onClick={() => {
-                          setLang(l);
-                          setDownloaded(false);
-                        }}
-                      >
+                      <ToggleGroupItem key={l} value={l} lang={l}>
                         {l === "en" ? "English" : "中文"}
-                      </button>
+                      </ToggleGroupItem>
                     ))}
-                  </div>
+                  </ToggleGroup>
                   <div lang={lang} className="reading">
                     <strong>{findings[lang].question}</strong>
                     <div className="bubble answer">
@@ -441,17 +495,27 @@ export default function Replay() {
                     Switch the input to compare recorded results from the same
                     revision of <code>{event.method}</code> on a $12.00 order.
                   </p>
-                  <div className="coupons">
+                  <ToggleGroup
+                    type="single"
+                    variant="outline"
+                    size="sm"
+                    aria-label="Coupon input"
+                    className="choices"
+                    value={String(test)}
+                    onValueChange={(v) => {
+                      if (v) setTest(Number(v));
+                    }}
+                  >
                     {controls.map(({ code }, i) => (
-                      <button
+                      <ToggleGroupItem
                         key={code}
-                        aria-pressed={test === i}
-                        onClick={() => setTest(i)}
+                        value={String(i)}
+                        className="font-mono font-normal"
                       >
                         {code}
-                      </button>
+                      </ToggleGroupItem>
                     ))}
-                  </div>
+                  </ToggleGroup>
                   <div className="outcome" aria-live="polite">
                     <small>
                       {selected.cents === null
@@ -481,15 +545,19 @@ export default function Replay() {
             </div>
             <footer>
               {step > 0 ? (
-                <button className="back" onClick={() => go(step - 1)}>
-                  <ArrowLeft size={16} />
+                <Button
+                  variant="ghost"
+                  className="back"
+                  onClick={() => go(step - 1)}
+                >
+                  <ArrowLeft data-icon="inline-start" aria-hidden />
                   Back
-                </button>
+                </Button>
               ) : (
                 <span className="small">Step 1 of 5</span>
               )}
-              <button
-                className="btn primary"
+              <Button
+                className="next"
                 disabled={
                   (last && sandbox.pending) ||
                   (!!chat.pending &&
@@ -510,18 +578,18 @@ export default function Replay() {
               >
                 {last ? (
                   <>
-                    <Download />
+                    <Download data-icon="inline-start" aria-hidden />
                     Export report
                   </>
                 ) : (
                   <>
                     {next}
-                    <ArrowRight />
+                    <ArrowRight data-icon="inline-end" aria-hidden />
                   </>
                 )}
-              </button>
+              </Button>
             </footer>
-          </section>
+          </Card>
         </div>
       </main>
     </div>

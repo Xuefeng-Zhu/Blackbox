@@ -15,6 +15,10 @@ import { replayCommand, replayPhrase } from "@/lib/voiceReplay";
 import { examples } from "@/lib/replayTarget";
 import { event, checkpoint } from "@/lib/publicRun";
 import { capture, type Capture, type Sample } from "./capture";
+import { Button } from "@/components/ui/button";
+import { Checkbox } from "@/components/ui/checkbox";
+import { Label } from "@/components/ui/label";
+import { Textarea } from "@/components/ui/textarea";
 import styles from "./oncall.module.css";
 import spoken from "./spoken.json";
 import type { useDemoChat } from "./Luna";
@@ -29,7 +33,7 @@ import {
   type Plan,
   type VoiceTriage,
 } from "@/lib/voiceTriage";
-import VoiceHints from "@/components/VoiceHints";
+import VoiceHints, { sampleButton } from "@/components/VoiceHints";
 import { LiveAgent } from "./LiveAgent";
 
 type Chat = ReturnType<typeof useDemoChat>;
@@ -504,19 +508,25 @@ export function OnCall({
       ref={modal}
       onCancel={close}
     >
-      <header>
+      <div className={styles.head}>
         <b>
-          <AudioLines size={18} />
+          <AudioLines size={18} aria-hidden />
           {call ? "BLACKBOX · BROWSER CALL" : "ASSEMBLYAI · VOICE"}
         </b>
-        <button
+        <Button
+          variant="soft"
+          size="icon"
           aria-label={call ? "End call and close" : "Close voice input"}
           title={call ? "End call and close" : "Close voice input"}
           onClick={close}
         >
-          {call ? <PhoneOff size={19} /> : <X size={19} />}
-        </button>
-      </header>
+          {call ? (
+            <PhoneOff className="size-[19px]" aria-hidden />
+          ) : (
+            <X className="size-[19px]" aria-hidden />
+          )}
+        </Button>
+      </div>
       {ringing ? (
         <div className={styles.incoming}>
           <div className={styles.pulse}>
@@ -531,12 +541,12 @@ export function OnCall({
             until you start recording.
           </p>
           <div className={styles.row}>
-            <button onClick={close}>
+            <Button variant="secondary" onClick={close}>
               <PhoneOff />
               Decline
-            </button>
-            <button
-              className={styles.pickup}
+            </Button>
+            <Button
+              variant="success"
               onClick={() => {
                 setPhase("idle");
                 speak(briefing);
@@ -544,7 +554,7 @@ export function OnCall({
             >
               <Phone />
               Answer
-            </button>
+            </Button>
           </div>
         </div>
       ) : (
@@ -568,25 +578,27 @@ export function OnCall({
                   <p>The live agent starts once this incident has loaded.</p>
                 )}
                 {!liveActive && (
-                  <button
-                    className={styles.link}
+                  <Button
+                    variant="link"
+                    size="inline"
                     onClick={() => setRecorded(true)}
                   >
                     Prefer recording one question at a time?
-                  </button>
+                  </Button>
                 )}
               </>
             )}
             {liveFirst && recorded && ready && !preview && (
-              <button
-                className={styles.link}
+              <Button
+                variant="link"
+                size="inline"
                 onClick={() => {
                   stopRecorded();
                   setRecorded(false);
                 }}
               >
                 Back to the live agent
-              </button>
+              </Button>
             )}
             {(!liveFirst || recorded) && call && ready && (
               <div className={styles.brief}>
@@ -607,14 +619,17 @@ export function OnCall({
                     .replace(/\s*\[Daytona\]$/, "")
                     .replace(/[`*]/g, "")}
                 </p>
-                <button
+                <Button
+                  variant="link"
+                  size="inline"
+                  className="mt-1 text-success"
                   onClick={() =>
                     speaking ? quiet() : speak(answer || briefing)
                   }
                 >
                   <Volume2 size={16} />
                   {speaking ? "Stop playback" : "Read aloud"}
-                </button>
+                </Button>
                 {silent && (
                   <small>
                     Audio playback unavailable. Read the text above.
@@ -637,18 +652,20 @@ export function OnCall({
                     : "Review your question before sending it to GPT-6 Luna."}
                 </p>
                 <div className={styles.row}>
-                  <button className={styles.main} onClick={() => start(false)}>
+                  <Button onClick={() => start(false)}>
                     <Mic size={18} />
                     {answer ? "Ask a follow-up" : "Start recording"}
-                  </button>
+                  </Button>
                   {samples && !chat.period && (
-                    <button onClick={() => start(true)}>
+                    <Button variant="secondary" onClick={() => start(true)}>
                       <AudioLines size={18} />
                       Transcribe sample
-                    </button>
+                    </Button>
                   )}
                   {triage !== undefined && (
-                    <button onClick={typeCommand}>Type a command</button>
+                    <Button variant="secondary" onClick={typeCommand}>
+                      Type a command
+                    </Button>
                   )}
                 </div>
                 {triage && (
@@ -656,26 +673,46 @@ export function OnCall({
                     <VoiceHints roster={triage.roster} issue={triage.issue} />
                     {triage.samples && (
                       <div className={styles.samples}>
-                        <button onClick={() => start("claim")}>
+                        <Button
+                          variant="outline"
+                          size="sm"
+                          className={sampleButton}
+                          onClick={() => start("claim")}
+                        >
                           Sample: “Assign this incident to me.”
-                        </button>
-                        <button onClick={() => start("handoff")}>
+                        </Button>
+                        <Button
+                          variant="outline"
+                          size="sm"
+                          className={sampleButton}
+                          onClick={() => start("handoff")}
+                        >
                           Sample: “Assign this incident to Casey.”
-                        </button>
-                        <button onClick={() => start("resolve")}>
+                        </Button>
+                        <Button
+                          variant="outline"
+                          size="sm"
+                          className={sampleButton}
+                          onClick={() => start("resolve")}
+                        >
                           Sample: “Mark this incident as resolved.”
-                        </button>
+                        </Button>
                       </div>
                     )}
-                    <label className={styles.optIn}>
-                      <input
-                        type="checkbox"
+                    <div className={styles.optIn}>
+                      <Checkbox
+                        id="oncall-hands-free"
                         checked={handsFree}
-                        onChange={(e) => setHandsFree(e.target.checked)}
+                        onCheckedChange={(v) => setHandsFree(v === true)}
                       />
-                      Listen for “Confirm” after the preview (only if the
-                      microphone is already allowed)
-                    </label>
+                      <Label
+                        htmlFor="oncall-hands-free"
+                        className="text-[13px] font-normal leading-snug"
+                      >
+                        Listen for “Confirm” after the preview (only if the
+                        microphone is already allowed)
+                      </Label>
+                    </div>
                     <small>
                       {triage.samples
                         ? "Synthetic demo audio · Acting as " +
@@ -696,12 +733,23 @@ export function OnCall({
                   <div className={styles.command}>
                     <strong>“{replayPhrase}.”</strong>
                     <div className={styles.samples}>
-                      <button onClick={() => start("daytona")}>
+                      <Button
+                        variant="outline"
+                        size="sm"
+                        className={sampleButton}
+                        onClick={() => start("daytona")}
+                      >
                         <FlaskConical size={16} /> Try Daytona voice sample
-                      </button>
-                      <button lang="zh" onClick={() => start("daytona-zh")}>
+                      </Button>
+                      <Button
+                        variant="outline"
+                        size="sm"
+                        className={sampleButton}
+                        lang="zh"
+                        onClick={() => start("daytona-zh")}
+                      >
                         中文示例
-                      </button>
+                      </Button>
                     </div>
                     <small>
                       Synthetic audio · No mic needed. Results are shared for 10
@@ -723,8 +771,7 @@ export function OnCall({
             {phase === "recording" && (
               <>
                 <p className={styles.rec}>● Recording · {seconds} / 20 s</p>
-                <button
-                  className={styles.main}
+                <Button
                   onClick={() => {
                     session.current?.stop();
                     setPhase("working");
@@ -732,12 +779,14 @@ export function OnCall({
                 >
                   <Square size={15} fill="currentColor" />
                   Stop &amp; transcribe
-                </button>
+                </Button>
               </>
             )}
             {phase === "sample" && <p>Reading the audio sample…</p>}
             {["starting", "sample", "recording"].includes(phase) && (
-              <button onClick={cancelCapture}>Cancel</button>
+              <Button variant="secondary" onClick={cancelCapture}>
+                Cancel
+              </Button>
             )}
             {phase === "working" && <p>Transcribing with AssemblyAI…</p>}
             {phase === "review" && (
@@ -749,7 +798,8 @@ export function OnCall({
                       ? "AssemblyAI · Synthetic demo sample transcript"
                       : "AssemblyAI · Review transcript"}
                 </b>
-                <textarea
+                <Textarea
+                  className="mt-2 resize-y bg-[#fcfcfb] text-[15px] max-[650px]:text-base"
                   aria-label={
                     sourceLabel === "typed"
                       ? "Type a command or question"
@@ -772,8 +822,7 @@ export function OnCall({
                 </small>
                 {note && <p role="status">{note}</p>}
                 <div className={styles.row}>
-                  <button
-                    className={styles.main}
+                  <Button
                     onClick={() => send(transcript)}
                     disabled={!transcript.trim() || transcript.length > 500}
                   >
@@ -784,8 +833,10 @@ export function OnCall({
                       : call && replayCommand(transcript)
                         ? "Run in Daytona"
                         : "Ask Luna"}
-                  </button>
-                  <button onClick={cancelCapture}>Try again</button>
+                  </Button>
+                  <Button variant="secondary" onClick={cancelCapture}>
+                    Try again
+                  </Button>
                 </div>
                 {chat.failure && <p role="alert">{chat.failure}</p>}
               </>
@@ -810,13 +861,14 @@ export function OnCall({
                         : "Heard · AssemblyAI"}
                   </span>{" "}
                   “{preview.heard}”{" "}
-                  <button
-                    className={styles.link}
+                  <Button
+                    variant="link"
+                    size="inline"
                     disabled={phase === "applying"}
                     onClick={editTranscript}
                   >
                     Edit transcript
-                  </button>
+                  </Button>
                 </p>
                 <dl>
                   <dt>Incident</dt>
@@ -832,16 +884,15 @@ export function OnCall({
                   <p role="alert">
                     The incident changed, so this preview can no longer be
                     saved. Nothing changed.{" "}
-                    <button className={styles.link} onClick={restart}>
+                    <Button variant="link" size="inline" onClick={restart}>
                       Start over
-                    </button>
+                    </Button>
                   </p>
                 )}
                 {applyError && <p role="alert">{applyError}</p>}
                 {note && <p role="status">{note}</p>}
                 <div className={styles.row}>
-                  <button
-                    className={styles.main}
+                  <Button
                     disabled={phase === "applying" || stale}
                     onClick={() => void confirmChange()}
                   >
@@ -850,28 +901,31 @@ export function OnCall({
                       : applyError
                         ? "Retry change"
                         : "Confirm change"}
-                  </button>
-                  <button
+                  </Button>
+                  <Button
+                    variant="secondary"
                     disabled={phase === "applying"}
                     onClick={() => cancelPreview()}
                   >
                     Cancel
-                  </button>
+                  </Button>
                 </div>
                 <div className={styles.row}>
-                  <button
+                  <Button
+                    variant="secondary"
                     disabled={phase === "applying" || stale}
                     onClick={() => start(false, "confirm")}
                   >
                     <Mic size={16} /> Record confirmation
-                  </button>
+                  </Button>
                   {triage?.samples && (
-                    <button
+                    <Button
+                      variant="secondary"
                       disabled={phase === "applying" || stale}
                       onClick={() => start("confirm", "confirm")}
                     >
                       Try voice confirmation sample (“Confirm.”)
-                    </button>
+                    </Button>
                   )}
                 </div>
               </div>

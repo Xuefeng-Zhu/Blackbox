@@ -33,8 +33,11 @@ import {
   workletSource,
   type SampleState,
 } from "@/lib/liveAgent";
-import VoiceHints from "@/components/VoiceHints";
+import VoiceHints, { sampleButton } from "@/components/VoiceHints";
 import type { useDemoChat } from "./Luna";
+import { cn } from "@/lib/utils";
+import { Badge } from "@/components/ui/badge";
+import { Button } from "@/components/ui/button";
 import styles from "./oncall.module.css";
 
 type Chat = ReturnType<typeof useDemoChat>;
@@ -618,10 +621,14 @@ export function LiveAgent({
         <b>
           <Radio size={16} aria-hidden /> Live agent · AssemblyAI
         </b>
-        <span className={styles.livePill + " " + styles[phase]} role="status">
+        <Badge
+          variant="muted"
+          className={cn("rounded-full font-mono", styles[phase])}
+          role="status"
+        >
           {label}
           {active && left > 0 ? " · " + left + " s" : ""}
-        </span>
+        </Badge>
       </div>
       {!active && (
         <>
@@ -632,14 +639,14 @@ export function LiveAgent({
             Don&apos;t say secrets.
           </p>
           <div className={styles.row}>
-            <button className={styles.main} onClick={() => void start("mic")}>
+            <Button onClick={() => void start("mic")}>
               <Mic size={18} />{" "}
               {phase === "ended" ? "Start again" : "Start live agent"}
-            </button>
+            </Button>
             {samples && (
-              <button onClick={() => void start("sample")}>
+              <Button variant="secondary" onClick={() => void start("sample")}>
                 <Volume2 size={16} /> Try live sample
-              </button>
+              </Button>
             )}
           </div>
           {samples && (
@@ -703,19 +710,19 @@ export function LiveAgent({
             </p>
           )}
           <div className={styles.row}>
-            <button
-              className={styles.main}
+            <Button
               disabled={stale || phase === "applying"}
               onClick={() => void apply(session.current, preview)}
             >
               {phase === "applying" ? "Saving…" : "Confirm change"}
-            </button>
-            <button
+            </Button>
+            <Button
+              variant="secondary"
               disabled={phase === "applying"}
               onClick={() => cancel(session.current, preview)}
             >
               Cancel
-            </button>
+            </Button>
           </div>
           <small>
             {askDone
@@ -730,21 +737,27 @@ export function LiveAgent({
             <div className={styles.samples}>
               {!preview &&
                 liveSamples.map((s) => (
-                  <button
+                  <Button
+                    variant="outline"
+                    size="sm"
+                    className={sampleButton}
                     key={s.id}
                     disabled={!canSample(false)}
                     onClick={() => void playSample(s.url, false)}
                   >
                     Sample: {s.label}
-                  </button>
+                  </Button>
                 ))}
               {preview && (
-                <button
+                <Button
+                  variant="outline"
+                  size="sm"
+                  className={sampleButton}
                   disabled={!canSample(true) || stale}
                   onClick={() => void playSample(confirmSample, true)}
                 >
                   Sample: “Confirm.”
-                </button>
+                </Button>
               )}
             </div>
           )}
@@ -757,7 +770,8 @@ export function LiveAgent({
           )}
           <div className={styles.row}>
             {source === "mic" && (
-              <button
+              <Button
+                variant="secondary"
                 aria-pressed={muted}
                 onClick={() => {
                   mutedRef.current = !muted;
@@ -766,19 +780,19 @@ export function LiveAgent({
               >
                 {muted ? <MicOff size={16} /> : <Mic size={16} />}{" "}
                 {muted ? "Unmute" : "Mute"}
-              </button>
+              </Button>
             )}
             {phase === "speaking" && (
-              <button onClick={stopSpeaking}>
+              <Button variant="secondary" onClick={stopSpeaking}>
                 <Square size={14} fill="currentColor" /> Stop speaking
-              </button>
+              </Button>
             )}
-            <button
-              className={styles.endCall}
+            <Button
+              variant="soft"
               onClick={() => cleanup("Live agent ended. Nothing changed.")}
             >
               <PhoneOff size={16} /> End live agent
-            </button>
+            </Button>
           </div>
           {!preview && (
             <div className={styles.tryList}>

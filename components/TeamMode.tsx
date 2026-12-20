@@ -11,6 +11,29 @@ import { useAction, useMutation, useQuery } from "convex/react";
 import { ConvexError } from "convex/values";
 import type { FunctionReturnType } from "convex/server";
 import { Inbox, LogOut, Phone, Upload } from "lucide-react";
+import {
+  AlertDialog,
+  AlertDialogAction,
+  AlertDialogCancel,
+  AlertDialogContent,
+  AlertDialogDescription,
+  AlertDialogFooter,
+  AlertDialogHeader,
+  AlertDialogTitle,
+} from "@/components/ui/alert-dialog";
+import { Badge } from "@/components/ui/badge";
+import { Button } from "@/components/ui/button";
+import { Card } from "@/components/ui/card";
+import {
+  Field,
+  FieldDescription,
+  FieldGroup,
+  FieldLabel,
+} from "@/components/ui/field";
+import { Input } from "@/components/ui/input";
+import { Separator } from "@/components/ui/separator";
+import { QueueFilters, QueueNotice, QueueRow } from "./QueueControls";
+import { TriageToolbar } from "./TriageControls";
 import { api } from "@/convex/_generated/api";
 import { answer, parseEntire, timeline, type Incident } from "@/lib/incident";
 import { replayPhrase } from "@/lib/voiceReplay";
@@ -23,7 +46,6 @@ import {
   queueCounts,
   selection,
   statusLabel,
-  statuses,
   type QueueFilter,
   type Status,
 } from "@/lib/triage";
@@ -34,7 +56,7 @@ import QueueLayout from "./QueueLayout";
 import VoiceHints from "./VoiceHints";
 import type { VoiceTriage } from "@/lib/voiceTriage";
 import {
-  Card,
+  EvidenceCard,
   CaseHeader,
   EvidenceTimeline,
   ExportButton,
@@ -62,9 +84,9 @@ class Boundary extends Component<{ children: ReactNode }, { failed: boolean }> {
         title="Team incidents could not load"
         body="Convex rejected or could not complete the request. Reload to try again. No demo data is shown in Team Mode."
         action={
-          <button className="btn" onClick={() => location.reload()}>
+          <Button variant="outline" onClick={() => location.reload()}>
             Reload
-          </button>
+          </Button>
         }
       />
     ) : (
@@ -147,9 +169,9 @@ function TeamQueue({
         title="No access to this organization"
         body="This WorkOS session is not a member of the configured organization. No team data was loaded."
         action={
-          <button className="btn" onClick={signOut}>
-            <LogOut /> Sign out
-          </button>
+          <Button variant="outline" onClick={signOut}>
+            <LogOut data-icon="inline-start" aria-hidden /> Sign out
+          </Button>
         }
       />
     );
@@ -162,133 +184,88 @@ function TeamQueue({
       count={items.length}
       sidebar={(pick) => (
         // Inside the labelled sidebar, so this needs no landmark of its own.
-        <div className="tq-list">
+        <div className="grid min-w-0 gap-2.5">
           {registration === "failed" && (
-            <p className="tq-register" role="status">
+            <p className="m-0 text-[12.5px] text-brand-ink" role="status">
               Teammate registration failed, so you can&apos;t be assigned yet.{" "}
-              <button
-                className="ws-link"
+              <Button
+                variant="link"
+                size="inline"
+                className="text-[12.5px]"
                 onClick={() => {
                   setRegistration(null);
                   register();
                 }}
               >
                 Retry
-              </button>
+              </Button>
             </p>
           )}
-          <input
-            type="search"
+          <QueueFilters
+            filter={filter}
+            setFilter={setFilter}
+            counts={counts}
+            searchLabel="Search incidents"
             placeholder="Search ID, title, owner…"
-            aria-label="Search incidents"
-            value={filter.search}
-            onChange={(e) => setFilter({ ...filter, search: e.target.value })}
+            allStatuses="All statuses"
           />
-          <div className="tq-filters">
-            <select
-              aria-label="Filter by status"
-              value={filter.status}
-              onChange={(e) =>
-                setFilter({
-                  ...filter,
-                  status: e.target.value as QueueFilter["status"],
-                })
-              }
-            >
-              <option value="active">Active ({counts.active})</option>
-              <option value="all">All statuses ({counts.all})</option>
-              {statuses.map((s) => (
-                <option key={s} value={s}>
-                  {statusLabel[s]} ({counts[s]})
-                </option>
-              ))}
-            </select>
-            <select
-              aria-label="Filter by owner"
-              value={filter.owner}
-              onChange={(e) =>
-                setFilter({
-                  ...filter,
-                  owner: e.target.value as QueueFilter["owner"],
-                })
-              }
-            >
-              <option value="all">Anyone</option>
-              <option value="mine">Mine ({counts.mine})</option>
-              <option value="unassigned">
-                Unassigned ({counts.unassigned})
-              </option>
-            </select>
-          </div>
           {sel.hidden ? (
-            <div className="tq-hidden" role="status">
-              <span>
-                <b>{current}</b> is outside current filters.
-              </span>
-              <button className="ws-link" onClick={() => setFilter(all)}>
-                Show all
-              </button>
-            </div>
+            <QueueNotice
+              status
+              action="Show all"
+              onAction={() => setFilter(all)}
+            >
+              <b>{current}</b> is outside current filters.
+            </QueueNotice>
           ) : (
             filtered && (
-              <div className="tq-hidden">
-                <span>
-                  Showing {visible.length} of {items.length}
-                </span>
-                <button className="ws-link" onClick={() => setFilter(all)}>
-                  Show all
-                </button>
-              </div>
+              <QueueNotice action="Show all" onAction={() => setFilter(all)}>
+                Showing {visible.length} of {items.length}
+              </QueueNotice>
             )
           )}
-          <div className="tq-items" role="listbox" aria-label="Incidents">
+          <div
+            className="grid grid-cols-[minmax(0,1fr)] gap-1"
+            role="listbox"
+            aria-label="Incidents"
+          >
             {visible.map((i) => (
-              <button
+              <QueueRow
                 key={i.id}
-                role="option"
-                aria-selected={i.id === current}
-                onClick={() => {
+                selected={i.id === current}
+                title={i.title}
+                status={i.status}
+                meta={i.id + " · " + i.environment}
+                owner={i.owner ? i.owner.name : "Unassigned"}
+                onSelect={() => {
                   setSelected(i.id);
                   pick();
                 }}
-              >
-                <span className="tq-row">
-                  <b>{i.title}</b>
-                  <span className={"tq-status " + i.status}>
-                    {statusLabel[i.status]}
-                  </span>
-                </span>
-                <small>
-                  {i.id} · {i.environment}
-                </small>
-                <small className="ql-owner">
-                  {i.owner ? i.owner.name : "Unassigned"}
-                </small>
-              </button>
+              />
             ))}
             {!items.length && (
-              <p className="ws-note">No imported incidents yet.</p>
+              <p className="bb-note">No imported incidents yet.</p>
             )}
             {!!items.length && !visible.length && (
-              <p className="ws-note">No incidents match these filters.</p>
+              <p className="bb-note">No incidents match these filters.</p>
             )}
           </div>
         </div>
       )}
     >
-      <div className="tq-detail">
+      <div className="min-w-0">
         {sel.missing ? (
           <Empty
             title="Incident no longer available"
             body="The incident you had open is no longer in this team's queue."
             action={
-              <button
-                className="btn"
+              <Button
+                variant="outline"
                 onClick={() => setSelected(sel.initial)}
                 disabled={!sel.initial}
               >
                 Open the first incident
-              </button>
+              </Button>
             }
           />
         ) : team === undefined ? (
@@ -321,7 +298,7 @@ function TeamQueue({
             />
           </>
         ) : (
-          <div className="ws-empty-grid">
+          <div className="ws-grid">
             <Empty
               title="No team incident yet"
               body={
@@ -366,104 +343,66 @@ function TriageBar({ team, members }: { team: Team; members: Members }) {
   const base = { issue: d.id, version: triage.version };
   const mine = !!team.me && triage.owner?.id === team.me;
   return (
-    <section className="ws-card tq-triage" aria-label="Owner and status">
-      <div className="tq-statuses" role="group" aria-label="Status">
-        {statuses.map((s) => (
-          <button
-            key={s}
-            aria-pressed={triage.status === s}
-            className={"tq-status " + s}
-            disabled={busy || triage.status === s}
-            onClick={() => run(() => setStatus({ ...base, status: s }))}
-          >
-            {statusLabel[s]}
-          </button>
-        ))}
-        {(triage.status === "resolved" || triage.status === "mitigated") && (
-          <button
-            className="btn"
-            disabled={busy}
-            onClick={() => run(() => setStatus({ ...base, status: "open" }))}
-          >
-            Reopen
-          </button>
-        )}
-      </div>
-      <div className="tq-owner">
-        <span>
-          Owner <b>{triage.owner?.name ?? "Unassigned"}</b>
-        </span>
-        {!mine && (
-          <button
-            className="btn"
-            disabled={busy}
-            onClick={() => run(() => assign({ ...base, owner: "me" }))}
-          >
-            Assign to me
-          </button>
-        )}
-        {triage.owner && (
-          <button
-            className="btn"
-            disabled={busy}
-            onClick={() => run(() => assign({ ...base, owner: "none" }))}
-          >
-            Unassign
-          </button>
-        )}
-        <select
-          aria-label="Reassign to a teammate"
-          value=""
-          disabled={busy || members.length < 2}
-          onChange={(e) => {
-            const owner = e.target.value as Members[number]["id"];
-            if (owner) void run(() => assign({ ...base, owner }));
-          }}
-        >
-          <option value="">Reassign…</option>
-          {members
-            .filter((m) => m.id !== triage.owner?.id)
-            .map((m) => (
-              <option key={m.id} value={m.id}>
-                {m.name}
-                {m.me ? " (you)" : ""}
-              </option>
-            ))}
-        </select>
-      </div>
+    <TriageToolbar
+      label="Owner and status"
+      status={triage.status}
+      owner={triage.owner?.name ?? "Unassigned"}
+      busy={busy}
+      onStatus={(status) => run(() => setStatus({ ...base, status }))}
+      assignMe={
+        !mine ? () => run(() => assign({ ...base, owner: "me" })) : undefined
+      }
+      unassign={
+        triage.owner
+          ? () => run(() => assign({ ...base, owner: "none" }))
+          : undefined
+      }
+      reassign={{
+        label: "Reassign to a teammate",
+        group: "Teammates",
+        disabled: members.length < 2,
+        options: members
+          .filter((m) => m.id !== triage.owner?.id)
+          .map((m) => ({ id: m.id, name: m.name + (m.me ? " (you)" : "") })),
+        pick: (id) => {
+          const owner = members.find((m) => m.id === id)?.id;
+          if (owner) void run(() => assign({ ...base, owner }));
+        },
+      }}
+      history={
+        triage.history.length > 0
+          ? {
+              summary: "History (" + triage.history.length + ")",
+              entries: [...triage.history].reverse().map((h, i) => ({
+                key: String(i),
+                time:
+                  new Date(h.at).toISOString().slice(0, 16).replace("T", " ") +
+                  " UTC",
+                text:
+                  h.by +
+                  " " +
+                  (h.kind === "status"
+                    ? "set status " +
+                      statusLabel[(h.to ?? "open") as Status] +
+                      " (was " +
+                      statusLabel[(h.from ?? "open") as Status] +
+                      ")"
+                    : h.to
+                      ? "assigned " +
+                        h.to +
+                        (h.from ? " (was " + h.from + ")" : "")
+                      : "unassigned " + (h.from ?? "")),
+              })),
+            }
+          : null
+      }
+    >
       {message && (
-        <p className="ws-alert" role="alert">
+        <p className="basis-full text-[13.5px] text-destructive" role="alert">
           {message}
         </p>
       )}
-      {triage.history.length > 0 && (
-        <details className="tq-history">
-          <summary>History ({triage.history.length})</summary>
-          <ol>
-            {[...triage.history].reverse().map((h, i) => (
-              <li key={i}>
-                <time>
-                  {new Date(h.at).toISOString().slice(0, 16).replace("T", " ")}{" "}
-                  UTC
-                </time>{" "}
-                {h.by}{" "}
-                {h.kind === "status"
-                  ? "set status " +
-                    statusLabel[(h.to ?? "open") as Status] +
-                    " (was " +
-                    statusLabel[(h.from ?? "open") as Status] +
-                    ")"
-                  : h.to
-                    ? "assigned " +
-                      h.to +
-                      (h.from ? " (was " + h.from + ")" : "")
-                    : "unassigned " + (h.from ?? "")}
-              </li>
-            ))}
-          </ol>
-        </details>
-      )}
-    </section>
+    </TriageToolbar>
   );
 }
 
@@ -477,12 +416,15 @@ function Empty({
   action?: React.ReactNode;
 }) {
   return (
-    <section className="ws-card ws-empty" role="status">
-      <Inbox size={28} />
-      <h2>{title}</h2>
-      <p>{body}</p>
+    <Card
+      className="mt-6 grid justify-items-start gap-2 p-7 first:mt-0 max-[650px]:p-5"
+      role="status"
+    >
+      <Inbox size={28} className="text-brand" aria-hidden />
+      <h2 className="bb-h2 text-[19px]">{title}</h2>
+      <p className="mb-1.5 text-foreground/80">{body}</p>
       {action}
-    </section>
+    </Card>
   );
 }
 
@@ -691,21 +633,25 @@ function TeamCase({
       <VoiceHints issue={d.id} roster={roster} />
       <div className="ws-grid">
         <div className="ws-col">
-          <Card id="ev-sentry" source="Sentry · latest event" title={d.error}>
+          <EvidenceCard
+            id="ev-sentry"
+            source="Sentry · latest event"
+            title={d.error}
+          >
             {d.fault ? (
               <p>
                 <code>{d.fault.path}</code> L{d.fault.line} in{" "}
                 <code>{d.fault.method}</code> · {d.fault.type}
               </p>
             ) : (
-              <p className="ws-note">
+              <p className="bb-note">
                 No in-app Python or TypeScript frame was imported for this
                 event.
               </p>
             )}
-          </Card>
+          </EvidenceCard>
           {d.counts.length > 0 && <Chart data={d} step={null} />}
-          <Card
+          <EvidenceCard
             id="ev-entire"
             source="Entire · checkpoint"
             title={e ? "Checkpoint " + e.checkpoint : "No checkpoint linked"}
@@ -716,7 +662,7 @@ function TeamCase({
                   {e.agent} · Commit <code>{e.commit.slice(0, 12)}</code>
                   {e.intent ? " · " + e.intent : ""}
                 </p>
-                <div className="ws-files">
+                <div className="bb-files">
                   {e.files.length ? (
                     e.files.map((f) => (
                       <span key={f}>
@@ -725,7 +671,7 @@ function TeamCase({
                           (f === d.fault.path ||
                             d.fault.path.endsWith("/" + f) ||
                             f.endsWith("/" + d.fault.path)) && (
-                            <b>Error site</b>
+                            <Badge variant="brand">Error site</Badge>
                           )}
                       </span>
                     ))
@@ -735,19 +681,19 @@ function TeamCase({
                 </div>
               </>
             ) : (
-              <p className="ws-note">
+              <p className="bb-note">
                 Attach the Entire session metadata.json whose commit matches the
                 full SHA in release <code>{d.release}</code>.
               </p>
             )}
-          </Card>
-          <Card source="Sentry + Entire" title="Evidence timeline">
+          </EvidenceCard>
+          <EvidenceCard source="Sentry + Entire" title="Evidence timeline">
             <EvidenceTimeline items={milestones} />
-            <small className="ws-note">
+            <small className="bb-note mt-3 block">
               {timeline(d).length} recorded events · Event time is not a
               deployment time.
             </small>
-          </Card>
+          </EvidenceCard>
         </div>
         <div className="ws-col">
           <SandboxCard
@@ -784,6 +730,7 @@ function TeamCase({
   );
 }
 
+type Metadata = ReturnType<typeof parseEntire>;
 function TeamControls({
   team,
   settings,
@@ -798,6 +745,11 @@ function TeamControls({
   const attach = useMutation(api.incidents.attach);
   const [busy, setBusy] = useState(false);
   const [message, setMessage] = useState("");
+  // Parsed metadata waiting for the admin to confirm sharing it.
+  const [sharing, setSharing] = useState<{
+    metadata: Metadata;
+    issue: string;
+  } | null>(null);
   async function handle(task: () => Promise<unknown>) {
     setBusy(true);
     setMessage("");
@@ -811,16 +763,18 @@ function TeamControls({
   }
   const d = team.data;
   return (
-    <Card source="Team controls · WorkOS admin" title="Imports and on-call">
+    <EvidenceCard
+      source="Team controls · WorkOS admin"
+      title="Imports and on-call"
+    >
       {!team.admin ? (
-        <p className="ws-note">
+        <p className="bb-note">
           Only an organization admin can import incidents, attach checkpoints or
           call the on-call engineer.
         </p>
       ) : (
-        <>
+        <FieldGroup className="mt-3.5 gap-4">
           <form
-            className="ws-form"
             onSubmit={(event) => {
               event.preventDefault();
               const issueId = String(
@@ -834,98 +788,145 @@ function TeamControls({
               });
             }}
           >
-            <label htmlFor="sentry-id">Import or refresh a Sentry issue</label>
-            <div>
-              <input
-                id="sentry-id"
-                required
-                placeholder="Numeric Sentry issue ID"
-                inputMode="numeric"
-                pattern="[0-9]+"
-                name="id"
-              />
-              <button
-                disabled={busy || !settings?.sentry}
-                className="btn primary"
-              >
-                {busy ? "Working…" : "Sync issue"}
-              </button>
-            </div>
-            {!settings?.sentry && (
-              <small>Configure Sentry on Convex to import issues.</small>
-            )}
+            <Field>
+              <FieldLabel htmlFor="sentry-id" className="text-sm">
+                Import or refresh a Sentry issue
+              </FieldLabel>
+              <div className="flex gap-2 max-[385px]:flex-col">
+                <Input
+                  id="sentry-id"
+                  required
+                  placeholder="Numeric Sentry issue ID"
+                  inputMode="numeric"
+                  pattern="[0-9]+"
+                  name="id"
+                  className="h-10 flex-1"
+                />
+                <Button type="submit" disabled={busy || !settings?.sentry}>
+                  {busy ? "Working…" : "Sync issue"}
+                </Button>
+              </div>
+              {!settings?.sentry && (
+                <FieldDescription>
+                  Configure Sentry on Convex to import issues.
+                </FieldDescription>
+              )}
+            </Field>
           </form>
           {d && (
-            <label className="ws-upload">
-              <Upload size={16} />
-              <span>Attach Entire session metadata.json</span>
-              <input
+            <Field>
+              <FieldLabel htmlFor="entire-metadata" className="text-sm">
+                <Upload size={16} aria-hidden />
+                Attach Entire session metadata.json
+              </FieldLabel>
+              <Input
+                id="entire-metadata"
                 type="file"
                 accept=".json,application/json"
                 disabled={busy}
+                className="h-10 cursor-pointer py-2 file:mr-3 file:cursor-pointer"
                 onChange={(event) => {
                   const file = event.target.files?.[0];
                   event.target.value = "";
                   if (!file) return;
+                  const issue = d.id;
                   void handle(async () => {
                     if (file.size > 1000000)
                       throw Error("Select metadata under 1 MB.");
                     const metadata = parseEntire(JSON.parse(await file.text()));
-                    if (
-                      confirm(
-                        "Share checkpoint, agent, file paths, intent and commit with your team?\n" +
-                          metadata.intent,
-                      )
-                    ) {
-                      await attach({ metadata, issue: d.id });
-                      setMessage(
-                        "Checkpoint " + metadata.checkpoint + " linked.",
-                      );
-                    }
+                    // Nothing is shared until the admin confirms.
+                    setSharing({ metadata, issue });
                   });
                 }}
               />
-            </label>
+            </Field>
           )}
           {d && (
-            <div className="ws-call">
-              <button
-                className="btn"
-                disabled={busy || !team.calling}
-                onClick={() => {
-                  if (
-                    !confirm(
-                      "Call the configured on-call engineer now about " +
-                        d.id +
-                        "? Twilio charges may apply. After PIN confirmation, voice questions are recorded and sent to AssemblyAI, and OpenAI receives the transcript and incident evidence.",
+            <>
+              <Separator />
+              <Field className="items-start">
+                <Button
+                  variant="outline"
+                  className="w-fit"
+                  disabled={busy || !team.calling}
+                  onClick={() => {
+                    if (
+                      !confirm(
+                        "Call the configured on-call engineer now about " +
+                          d.id +
+                          "? Twilio charges may apply. After PIN confirmation, voice questions are recorded and sent to AssemblyAI, and OpenAI receives the transcript and incident evidence.",
+                      )
                     )
-                  )
-                    return;
-                  void handle(async () => {
-                    await dial({ issue: d.id, eventUtc: d.time });
-                    setMessage(
-                      "Twilio accepted the call. The engineer must enter their PIN to hear the incident.",
-                    );
-                  });
-                }}
-              >
-                <Phone /> Call on-call engineer
-              </button>
-              {!team.calling && (
-                <small>
-                  Phone calls are off. Configure Twilio and the on-call number
-                  in Convex to enable them.
-                </small>
-              )}
-            </div>
+                      return;
+                    void handle(async () => {
+                      await dial({ issue: d.id, eventUtc: d.time });
+                      setMessage(
+                        "Twilio accepted the call. The engineer must enter their PIN to hear the incident.",
+                      );
+                    });
+                  }}
+                >
+                  <Phone data-icon="inline-start" aria-hidden /> Call on-call
+                  engineer
+                </Button>
+                {!team.calling && (
+                  <FieldDescription>
+                    Phone calls are off. Configure Twilio and the on-call number
+                    in Convex to enable them.
+                  </FieldDescription>
+                )}
+              </Field>
+            </>
           )}
-        </>
+        </FieldGroup>
       )}
+      <AlertDialog
+        open={!!sharing}
+        onOpenChange={(open) => {
+          if (!open) setSharing(null);
+        }}
+      >
+        <AlertDialogContent>
+          <AlertDialogHeader>
+            <AlertDialogTitle>
+              Share this checkpoint with your team?
+            </AlertDialogTitle>
+            <AlertDialogDescription>
+              Share checkpoint, agent, file paths, intent and commit with your
+              team?
+            </AlertDialogDescription>
+          </AlertDialogHeader>
+          {sharing && (
+            <p className="rounded-lg bg-muted p-3 text-sm [overflow-wrap:anywhere]">
+              <code>{sharing.metadata.checkpoint}</code>
+              {sharing.metadata.intent ? " · " + sharing.metadata.intent : ""}
+            </p>
+          )}
+          <AlertDialogFooter>
+            <AlertDialogCancel>Cancel</AlertDialogCancel>
+            <AlertDialogAction
+              onClick={() => {
+                const pending = sharing;
+                setSharing(null);
+                if (!pending) return;
+                void handle(async () => {
+                  await attach(pending);
+                  setMessage(
+                    "Checkpoint " + pending.metadata.checkpoint + " linked.",
+                  );
+                });
+              }}
+            >
+              Share checkpoint
+            </AlertDialogAction>
+          </AlertDialogFooter>
+        </AlertDialogContent>
+      </AlertDialog>
       {message && (
-        <p role="status" className="ws-note">
+        <p role="status" className="bb-note">
           {message}
         </p>
       )}
-    </Card>
+    </EvidenceCard>
   );
 }

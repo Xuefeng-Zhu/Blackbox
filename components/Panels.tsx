@@ -1,4 +1,5 @@
-import { useState } from "react";
+"use client";
+import { useState, type ReactNode } from "react";
 import {
   ChevronDown,
   FlaskConical,
@@ -7,6 +8,46 @@ import {
   Server,
 } from "lucide-react";
 import { before, clock, demo, total, type Incident } from "@/lib/incident";
+import { cn } from "@/lib/utils";
+import { Card } from "@/components/ui/card";
+import {
+  Collapsible,
+  CollapsibleContent,
+  CollapsibleTrigger,
+} from "@/components/ui/collapsible";
+
+// Card with a title row (heading + summary on the right).
+export function PanelCard({
+  title,
+  aside,
+  className,
+  children,
+  label,
+}: {
+  title: ReactNode;
+  aside?: ReactNode;
+  className?: string;
+  children: ReactNode;
+  label?: string;
+}) {
+  return (
+    <Card
+      role="region"
+      aria-label={label}
+      className={cn("px-[22px] py-5 max-[650px]:p-4", className)}
+    >
+      <div className="flex items-center justify-between gap-3">
+        <h2 className="bb-h2">{title}</h2>
+        {aside && (
+          <span className="text-sm text-foreground/75 max-[650px]:text-xs [&_b]:text-foreground">
+            {aside}
+          </span>
+        )}
+      </div>
+      {children}
+    </Card>
+  );
+}
 
 export function Chart({
   data: d,
@@ -28,24 +69,27 @@ export function Chart({
         : counts.length;
   const current = counts.slice(0, stop);
   return (
-    <section className="chart">
-      <div className="row">
-        <h2>Error volume</h2>
-        <span>
+    <PanelCard
+      title="Error volume"
+      label="Error volume"
+      className="bb-chart"
+      aside={
+        <>
           Total <b>{total(current)}</b> events
-        </span>
-      </div>
+        </>
+      }
+    >
       {counts.length ? (
-        <div className="plot">
-          <div className="units">Events</div>
+        <div className="bb-plot">
+          <div className="bb-units">Events</div>
           {[0, 1, 2, 3, 4].map((n) => (
-            <div key={n} className="tick" style={{ bottom: n * 25 + "%" }}>
+            <div key={n} className="bb-tick" style={{ bottom: n * 25 + "%" }}>
               <span>{(max * n) / 4}</span>
             </div>
           ))}
-          <div className="bars" onMouseLeave={() => setHover(null)}>
+          <div className="bb-bars" onMouseLeave={() => setHover(null)}>
             {counts.map((value, i) => (
-              <div className="bar" key={i} onMouseEnter={() => setHover(i)}>
+              <div className="bb-bar" key={i} onMouseEnter={() => setHover(i)}>
                 <i
                   style={{
                     height: i < stop ? (value / max) * 100 + "%" : 0,
@@ -53,7 +97,7 @@ export function Chart({
                   }}
                 />
                 {i % Math.ceil(counts.length / 10) === 0 && (
-                  <span className="xlabel">
+                  <span className="bb-xlabel">
                     {clock(d.times[i]).slice(0, 5)}
                   </span>
                 )}
@@ -61,13 +105,13 @@ export function Chart({
             ))}
           </div>
           {showDeploy && (
-            <div className="deploy">
+            <div className="bb-deploy">
               <span>Deploy</span>
             </div>
           )}
           {hover !== null && hover < stop && (
             <div
-              className="tooltip"
+              className="bb-tooltip"
               style={{
                 left:
                   Math.min(86, Math.max(14, (hover / counts.length) * 100)) +
@@ -77,14 +121,17 @@ export function Chart({
               {clock(d.times[hover])} · {counts[hover]} events
             </div>
           )}
-          <div className="axis">Time (UTC)</div>
+          <div className="bb-axis">Time (UTC)</div>
         </div>
       ) : (
-        <p>No hourly counts returned for this issue.</p>
+        <p className="mt-3 text-sm">
+          No hourly counts returned for this issue.
+        </p>
       )}
-    </section>
+    </PanelCard>
   );
 }
+
 const icons = {
   agent: Server,
   commit: GitBranch,
@@ -100,10 +147,19 @@ const icons = {
       strokeWidth="2"
       strokeLinecap="round"
       strokeLinejoin="round"
+      aria-hidden
     >
       <path d="m3 16-2 4h5a5 5 0 0 0-2-4l2-3.5a9 9 0 0 1 4 7.5h4a13 13 0 0 0-6-11l3-5a1 1 0 0 1 2 0l9 16h-4A17 17 0 0 0 9 6.5" />
     </svg>
   ),
+};
+// Tile colours per entry kind: agent/deploy orange, commit/error purple.
+const tiles: Record<keyof typeof icons, string> = {
+  agent: "bg-status-open-soft text-[#ba3e0b]",
+  deploy: "bg-status-open-soft text-[#ba3e0b]",
+  commit: "bg-[#f0e6ff] text-[#662699]",
+  error: "bg-[#f0e6ff] text-[#662699]",
+  verify: "bg-success-soft text-success",
 };
 type TimelineEntry = {
   time: string;
@@ -121,49 +177,59 @@ export function Timeline({
 }) {
   const [expanded, expand] = useState<number | null>(null);
   return (
-    <section className="timeline">
-      <div className="row">
-        <h2>Incident timeline</h2>
-        {step !== null && (
+    <PanelCard
+      title="Incident timeline"
+      label="Incident timeline"
+      className="flex flex-1 flex-col pb-1.5"
+      aside={
+        step !== null && (
           <span aria-live="polite">
             Replay · {step + 1} / {events.length}
           </span>
-        )}
-      </div>
-      {events.map((e, i) => {
-        const Icon = icons[e.kind],
-          open = (step ?? expanded) === i;
-        return (
-          <div
-            className={
-              "entry " +
-              (i === (step ?? expanded ?? 0) ? "active " : "") +
-              (step !== null && step < i ? "future" : "")
-            }
-            key={e.kind}
-          >
-            <button
-              aria-expanded={open}
+        )
+      }
+    >
+      <div className="bb-entries">
+        {events.map((e, i) => {
+          const Icon = icons[e.kind],
+            open = (step ?? expanded) === i;
+          return (
+            <Collapsible
+              key={e.kind}
+              open={open}
+              onOpenChange={(o) => expand(o ? i : null)}
               disabled={step !== null}
-              onClick={() => expand(open ? null : i)}
+              className={cn(
+                "bb-entry",
+                i === (step ?? expanded ?? 0) && "active",
+                step !== null && step < i && "future",
+              )}
             >
-              <span className={"tile " + e.kind}>
-                <Icon size={21} />
-              </span>
-              <time>
-                {e.time}
-                {/^\d\d:\d\d/.test(e.time) ? " UTC" : ""}
-              </time>
-              <span className="description">
-                <b>{e.title}</b>
-                <span>{e.summary}</span>
-              </span>
-              <ChevronDown size={17} className={open ? "flip" : ""} />
-            </button>
-            {open && <div className="context">{e.detail}</div>}
-          </div>
-        );
-      })}
-    </section>
+              <CollapsibleTrigger className="bb-entry-button">
+                <span className={cn("bb-tile", tiles[e.kind])}>
+                  <Icon size={21} aria-hidden />
+                </span>
+                <time>
+                  {e.time}
+                  {/^\d\d:\d\d/.test(e.time) ? " UTC" : ""}
+                </time>
+                <span className="bb-entry-text">
+                  <b>{e.title}</b>
+                  <span>{e.summary}</span>
+                </span>
+                <ChevronDown
+                  size={17}
+                  aria-hidden
+                  className={cn("transition-transform", open && "rotate-180")}
+                />
+              </CollapsibleTrigger>
+              <CollapsibleContent className="bb-entry-detail">
+                {e.detail}
+              </CollapsibleContent>
+            </Collapsible>
+          );
+        })}
+      </div>
+    </PanelCard>
   );
 }

@@ -1,143 +1,33 @@
-.card {
-  border: 1px solid var(--line);
-  border-radius: 10px;
-  padding: clamp(14px, 2vw, 20px);
-  margin: 20px 0;
-}
-.header,
-.header button,
-.passed {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-}
-.header {
-  flex-wrap: wrap;
-  justify-content: space-between;
-  margin-bottom: 10px;
-}
-.header h3 {
-  font-size: 18px;
-  letter-spacing: -0.035em;
-}
-.header button {
-  padding: 10px 14px;
-  border-radius: 8px;
-  background: #212125;
-  color: white;
-  font-size: 14px;
-  font-weight: 550;
-}
-.header button:hover {
-  background: #39393f;
-}
-.header button:disabled {
-  opacity: 0.65;
-  cursor: wait;
-}
-.header svg {
-  color: #ff8b4b;
-}
-.card p a {
-  display: inline;
-  text-decoration: underline;
-}
-.card small {
-  display: block;
-  margin-top: 10px;
-  color: var(--gray);
-  line-height: 1.5;
-}
-.card .failure {
-  color: #9c3714;
-}
-.passed {
-  color: #146347;
-  font-weight: 600;
-  margin: 18px 0 8px;
-  font-size: 14px;
-}
-.card table {
-  width: 100%;
-  border-collapse: collapse;
-  text-align: left;
-  font-size: 14px;
-}
-.card th,
-.card td {
-  border-bottom: 1px solid var(--line);
-  padding: 9px 8px 9px 0;
-}
-.card tbody th {
-  font:
-    12px/1.5 var(--mono),
-    monospace;
-}
-.card thead {
-  font-size: 12px;
-  color: var(--gray);
-}
+/* Daytona receipt table: on phones each input becomes a two-column card
+   (Original | Candidate) so long outcomes never scroll sideways. */
 @media (max-width: 610px) {
-  .card thead {
+  .receipt thead {
     position: absolute;
     clip-path: inset(50%);
   }
-  .card tr {
+  .receipt tr {
     display: grid;
     grid-template-columns: 1fr 1fr;
     gap: 4px;
   }
-  .card tbody th {
+  .receipt tbody th {
     grid-column: 1/-1;
     border: 0;
     padding-bottom: 0;
     font-weight: 600;
   }
-  .card td {
+  .receipt td {
     font-size: 13px;
+    padding-left: 0;
   }
-  .card td::before {
+  .receipt td::before {
     display: block;
     margin-bottom: 3px;
     color: var(--gray);
     font-size: 11px;
     content: "Original";
   }
-  .card td:last-child::before {
+  .receipt td:last-child::before {
     content: "Candidate";
   }
-}
-.code {
-  margin-top: 10px;
-  border-top: 1px solid var(--line);
-  padding: 10px 0 0;
-}
-.code summary {
-  font-size: 14px;
-  cursor: pointer;
-  font-weight: 600;
-}
-.code pre {
-  padding: 14px;
-  font:
-    12px/1.7 var(--mono),
-    monospace;
-  background: #191a1e;
-  border-radius: 8px;
-  color: #fff;
-  margin: 10px 0;
-  white-space: pre-wrap;
-  overflow-wrap: anywhere;
-}
-.card {
-  min-width: 0;
-  background: white;
-  overflow-wrap: anywhere;
-}
-.card p {
-  font-size: 14px;
-  line-height: 1.6;
-}
-.card button {
-  cursor: pointer;
 }

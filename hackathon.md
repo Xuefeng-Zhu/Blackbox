@@ -2,7 +2,7 @@
 
 - **Project:** Blackbox
 - **Event:** Build Break
-- **What it does:** Helps on-call teams assign Sentry incidents, investigate by voice and verify Python or TypeScript fixes in Daytona.
+- **What it does:** Helps SRE teams take ownership of Sentry incidents, trace release changes, reproduce failures, verify candidate fixes in Daytona and hand off the evidence.
 - **Live app:** https://blackbox-buildbreak.vercel.app/
 - **Repo:** private
 - **Frontend:** Vercel
@@ -13,12 +13,12 @@
 - **Auth:** WorkOS (team mode only)
 - **AI models:** assemblyai-stt-3-7-realtime-agent, assemblyai-tts-1-1, gpt-6-luna, universal-3-pro and universal-2 (recorded audio)
 - **Started:** 2026-12-19T22:33:32Z
-- **Last updated:** 2026-12-20T07:43:32Z
+- **Last updated:** 2026-12-20T08:24:57Z
 
 ## Partner evidence
 
 - **Convex:** Syncs ownership and status changes in both the WorkOS team queue and separate guest rooms. Keeps verification results separate by incident (`convex/schema.ts`, `convex/incidents.ts`, `convex/demoTriage.ts`, `convex/replays.ts`).
-- **WorkOS:** Optional team login with organization and admin checks, disabled in the public demo (`app/page.tsx`, `app/api/session/route.ts`, `convex/permissions.ts`, `convex/auth.config.ts`).
+- **WorkOS:** Optional team login with organization and admin checks, disabled in the public demo (`app/home.tsx`, `app/api/session/route.ts`, `convex/permissions.ts`, `convex/auth.config.ts`).
 - **AssemblyAI:** Detects spoken turns and synthesizes replies for live investigations and handoffs. The browser also supports reviewing a recorded question before sending it (`app/demo/LiveAgent.tsx`, `lib/liveAgent.ts`, `convex/liveVoice.ts`, `convex/demoVoice.ts`, `convex/voice.ts`).
 - **Entire:** Reads local checkpoint metadata and links an imported session to a release by full commit SHA (`scripts/checkpoint.mjs`, `lib/incident.ts`, `convex/incidents.ts`).
 - **Sentry:** An admin can import and refresh multiple issues from a configured project (`convex/incidents.ts`, `lib/incident.ts`).
@@ -100,7 +100,14 @@ Tested four synthetic clips through AssemblyAI. In two guest tabs, the clock inc
 Used typed commands with a local WorkOS test account to claim, investigate, reopen and unassign a controlled incident. The team rejected a handoff to a fictional demo member (`components/TeamMode.tsx`, `tests/voiceTriage.test.ts`).
 Verified the handoff and resolution samples in Chrome, checked transcript editing at 375 pixels and confirmed that all three confirmation controls became unavailable after a concurrent update (`app/demo/OnCall.tsx`, `app/demo/oncall.module.css`).
 
-### 2026-12-20 - working tree
+### 2026-12-20 - bfcd8f0
 Moved both incident queues into a collapsible sidebar. Verified search and draft retention on desktop, the phone drawer at 375 pixels and switching between two WorkOS team incidents (`components/QueueLayout.tsx`, `components/DemoTriage.tsx`, `components/TeamMode.tsx`).
 In one live browser session, AssemblyAI recognized a synthetic claim and confirmation as separate turns. The guest room recorded one assignment. A follow-up went to GPT-6 Luna, which reported that the clock case had no Entire checkpoint. The agent spoke the reply and resumed listening (`app/demo/LiveAgent.tsx`, `lib/liveAgent.ts`).
 Deployed short-lived streaming token issuance and speech synthesis to Convex with separate quotas for anonymous and team use (`convex/liveVoice.ts`, `convex/demoQuota.ts`, `tests/liveAgent.test.ts`).
+
+### 2026-12-20 - working tree
+Reworked the homepage around the journey from a Sentry alert to an investigation report. The coupon example shows why a passing test expected the exception. Voice is an optional way to investigate (`components/landing/Landing.tsx`, `tests/route.test.ts`).
+Shared shadcn/ui and Radix controls across the guest and team queues, investigation panels and guided demos (`components/ui`, `components/QueueControls.tsx`, `components/TriageControls.tsx`).
+Verified assignment, mitigation, resolution and reopening across two guest tabs. Exported the handoff and checked the existing Node.js and Next.js verification results. The mobile drawer kept its filters and returned focus after selection (`components/QueueLayout.tsx`, `components/Verification.tsx`).
+Signed in with WorkOS locally and switched between the two team incidents. Signing out returned to the public homepage. All 123 automated tests and the production build passed.
+Fixed a desktop layout that squeezed the first incident title into 12 lines. Checked all three titles at 13 viewport widths from 320 to 1920 pixels and added a regression check (`components/landing/landing.module.css`, `tests/route.test.ts`).

@@ -11,8 +11,17 @@ import {
 } from "lucide-react";
 import type { Receipt } from "@/lib/replayTarget";
 import { clock } from "@/lib/incident";
+import { cn } from "@/lib/utils";
+import { Badge } from "@/components/ui/badge";
+import { Button } from "@/components/ui/button";
+import {
+  Card,
+  CardContent,
+  CardDescription,
+  CardHeader,
+  CardTitle,
+} from "@/components/ui/card";
 import { Verification } from "./Verification";
-import styles from "@/app/demo/daytona.module.css";
 
 // Luna citations scroll to the evidence card they name.
 // The legacy demo maps citations to step numbers, so [Inputs] and [Daytona]
@@ -47,6 +56,26 @@ export const utcStamp = (time: string) =>
     ? utcDate(time) + " · " + clock(time) + " UTC"
     : "Unknown time";
 
+// Service / environment / date row under an incident title.
+export function MetaRow({
+  items,
+  className,
+}: {
+  items: { icon: ReactNode; label: ReactNode; title?: string }[];
+  className?: string;
+}) {
+  return (
+    <div className={cn("bb-meta", className)}>
+      {items.map((m, i) => (
+        <span key={i} title={m.title}>
+          {m.icon}
+          {m.label}
+        </span>
+      ))}
+    </div>
+  );
+}
+
 export function CaseHeader({
   issue,
   time,
@@ -65,40 +94,53 @@ export function CaseHeader({
   actions: ReactNode;
 }) {
   return (
-    <div className="ws-head">
-      <div className="ws-id">
+    <div className="mt-4 first:mt-0">
+      <div className="bb-case-id">
         <span aria-hidden /> {issue} <b>/</b> {utcDate(time).toUpperCase()}
       </div>
-      <div className="ws-title">
-        <div className="name">
-          <h1>{title}</h1>
+      <div className="mt-1.5 flex flex-wrap items-start justify-between gap-x-5 gap-y-3">
+        <div className="flex min-w-0 flex-[1_1_320px] flex-wrap items-center gap-x-3 gap-y-1.5">
+          <h1 className="bb-title text-[clamp(21px,1.9vw,28px)] leading-[1.22] tracking-[-0.03em] max-[650px]:text-xl">
+            {title}
+          </h1>
           {badges.map((b) => (
-            <span key={b.label} className={"badge " + (b.tone ?? "")}>
+            <Badge
+              key={b.label}
+              variant={
+                b.tone === "green"
+                  ? "success"
+                  : b.tone === "gray"
+                    ? "muted"
+                    : "brand"
+              }
+              className="px-2.5 py-1 text-[13px] font-medium"
+            >
               {b.label}
-            </span>
+            </Badge>
           ))}
         </div>
-        <div className="actions">{actions}</div>
+        <div className="flex gap-3 max-[650px]:w-full max-[650px]:[&>*]:flex-1">
+          {actions}
+        </div>
       </div>
-      <p className="ws-summary">{summary}</p>
-      <div className="meta">
-        <span>
-          <Server />
-          {meta.service}
-        </span>
-        <span>
-          <TriangleAlert />
-          {meta.environment}
-        </span>
-        <span>
-          <Calendar />
-          {utcStamp(time)}
-        </span>
-        <span title={meta.release}>
-          <GitCommitHorizontal />
-          <code>{shortRelease(meta.release)}</code>
-        </span>
-      </div>
+      <p className="mt-2 max-w-[78ch] text-sm text-foreground/80">{summary}</p>
+      <MetaRow
+        className="mb-1 mt-3.5"
+        items={[
+          { icon: <Server aria-hidden />, label: meta.service },
+          { icon: <TriangleAlert aria-hidden />, label: meta.environment },
+          { icon: <Calendar aria-hidden />, label: utcStamp(time) },
+          {
+            icon: <GitCommitHorizontal aria-hidden />,
+            label: (
+              <code className="text-[12.5px]">
+                {shortRelease(meta.release)}
+              </code>
+            ),
+            title: meta.release,
+          },
+        ]}
+      />
     </div>
   );
 }
@@ -108,10 +150,10 @@ export function shortRelease(release: string) {
 
 export function ExportButton({ onClick }: { onClick: () => void }) {
   return (
-    <button className="btn" onClick={onClick}>
-      <Download />
+    <Button variant="outline" onClick={onClick}>
+      <Download data-icon="inline-start" aria-hidden />
       Export Markdown
-    </button>
+    </Button>
   );
 }
 export function ShareButton({
@@ -122,8 +164,8 @@ export function ShareButton({
   notify: (s: string) => void;
 }) {
   return (
-    <button
-      className="btn"
+    <Button
+      variant="outline"
       onClick={() => {
         const link = new URL(path, location.origin).href;
         navigator.clipboard
@@ -132,36 +174,50 @@ export function ShareButton({
           .catch(() => notify("Copy this share link: " + link));
       }}
     >
-      <Link2 />
+      <Link2 data-icon="inline-start" aria-hidden />
       Share
-    </button>
+    </Button>
   );
 }
 
-export function Card({
+// Body copy inside evidence cards: compact paragraphs, underlined links.
+export const cardProse =
+  "[&_a]:underline [&_a]:underline-offset-2 [&_p]:mt-2.5 [&_p]:text-sm [&_p]:leading-relaxed [&_p]:[overflow-wrap:anywhere]";
+
+// One evidence source (Sentry, Entire, inputs…), named for its citation.
+export function EvidenceCard({
   id,
   title,
   source,
   children,
   aside,
+  className,
 }: {
   id?: string;
   title: string;
   source: string;
   children: ReactNode;
   aside?: ReactNode;
+  className?: string;
 }) {
   return (
-    <section id={id} className="ws-card" aria-label={title}>
-      <div className="ws-card-head">
-        <div>
-          <small>{source}</small>
-          <h2>{title}</h2>
+    <Card
+      id={id}
+      role="region"
+      aria-label={title}
+      className={cn("scroll-mt-4", className)}
+    >
+      <CardHeader className="flex-row items-start justify-between gap-3 space-y-0">
+        <div className="min-w-0">
+          <CardDescription className="bb-eyebrow">{source}</CardDescription>
+          <CardTitle asChild>
+            <h2>{title}</h2>
+          </CardTitle>
         </div>
         {aside}
-      </div>
-      {children}
-    </section>
+      </CardHeader>
+      <CardContent className={cn("pt-1", cardProse)}>{children}</CardContent>
+    </Card>
   );
 }
 
@@ -173,16 +229,31 @@ export type Milestone = {
 };
 export function EvidenceTimeline({ items }: { items: Milestone[] }) {
   return (
-    <ol className="ws-timeline">
-      {items.map((m) => (
-        <li key={m.source + m.title}>
-          <span className={"ws-dot " + m.source.toLowerCase()} aria-hidden />
-          <div>
-            <small>
+    <ol className="mt-3.5 grid w-full min-w-0 grid-cols-[minmax(0,1fr)]">
+      {items.map((m, i) => (
+        <li
+          key={m.source + m.title}
+          className="relative min-w-0 pb-4 pl-[26px] max-[650px]:pl-[22px]"
+        >
+          {i < items.length - 1 && (
+            <span
+              aria-hidden
+              className="absolute bottom-0 left-[5px] top-4 w-px bg-border"
+            />
+          )}
+          <span
+            aria-hidden
+            className={cn(
+              "absolute left-0 top-1 size-[11px] rounded-full bg-[#8a46c2]",
+              m.source === "Entire" && "bg-brand",
+            )}
+          />
+          <div className="grid min-w-0 grid-cols-[minmax(0,1fr)] gap-0.5 [overflow-wrap:anywhere]">
+            <small className="font-mono text-[11.5px] text-muted-foreground">
               {m.source} · {m.at ? utcStamp(m.at) : "Time not recorded"}
             </small>
-            <b>{m.title}</b>
-            <span>{m.detail}</span>
+            <b className="font-semibold">{m.title}</b>
+            <span className="text-[13.5px] text-foreground/75">{m.detail}</span>
           </div>
         </li>
       ))}
@@ -218,66 +289,79 @@ export function SandboxCard({
       : "Python"
     : null;
   return (
-    <section
+    <Card
       id="ev-daytona"
-      className={"ws-card " + styles.card}
+      role="region"
       aria-label="Daytona verification"
+      className="scroll-mt-4"
     >
-      <div className={styles.header}>
-        <div className="ws-card-title">
-          <small>GPT-6 Luna + Daytona{language ? " · " + language : ""}</small>
-          <h2>Generate and verify a fix</h2>
+      <CardHeader className="flex-row flex-wrap items-start justify-between gap-3 space-y-0">
+        <div className="min-w-0">
+          <CardDescription className="bb-eyebrow">
+            GPT-6 Luna + Daytona{language ? " · " + language : ""}
+          </CardDescription>
+          <CardTitle asChild>
+            <h2>Generate and verify a fix</h2>
+          </CardTitle>
         </div>
         {replay && (
-          <button disabled={pending} onClick={() => void replay()}>
-            <FlaskConical size={16} />
+          <Button disabled={pending} onClick={() => void replay()}>
+            <FlaskConical
+              data-icon="inline-start"
+              aria-hidden
+              className="text-[#ff8b4b]"
+            />
             {pending ? "Verifying…" : "Generate and test"}
-          </button>
+          </Button>
         )}
-      </div>
-      {target && (
-        <p>
-          <code>{target.repo}</code> ·{" "}
-          {target.href ? (
-            <a href={target.href} target="_blank" rel="noreferrer">
-              {target.frame} L{target.line}
-            </a>
-          ) : (
-            <>
-              {target.frame} L{target.line}
-            </>
-          )}
-        </p>
-      )}
-      <p>{intro}</p>
-      {problem && <p className={styles.failure}>{problem}</p>}
-      <div role="status">
-        {pending && (
+      </CardHeader>
+      <CardContent className={cn("pt-1", cardProse)}>
+        {target && (
           <p>
-            Checking the source, generating a test and running three inputs in
-            Daytona…
+            <code>{target.repo}</code> ·{" "}
+            {target.href ? (
+              <a href={target.href} target="_blank" rel="noreferrer">
+                {target.frame} L{target.line}
+              </a>
+            ) : (
+              <>
+                {target.frame} L{target.line}
+              </>
+            )}
           </p>
         )}
-        {failure && <p className={styles.failure}>{failure}</p>}
-        {run && !pending && (
-          <Verification
-            result={run.result}
-            status={
-              failure
-                ? "Previous run"
-                : run.cached
-                  ? shared
-                    ? "Shared result"
-                    : "Previous run"
-                  : "New run"
-            }
-          />
-        )}
-        {!run && !pending && !failure && (
-          <small>No verification in this case yet.</small>
-        )}
-      </div>
-      <small>{note}</small>
-    </section>
+        <p>{intro}</p>
+        {problem && <p className="text-destructive">{problem}</p>}
+        <div role="status">
+          {pending && (
+            <p>
+              Checking the source, generating a test and running three inputs in
+              Daytona…
+            </p>
+          )}
+          {failure && <p className="text-destructive">{failure}</p>}
+          {run && !pending && (
+            <Verification
+              result={run.result}
+              status={
+                failure
+                  ? "Previous run"
+                  : run.cached
+                    ? shared
+                      ? "Shared result"
+                      : "Previous run"
+                    : "New run"
+              }
+            />
+          )}
+          {!run && !pending && !failure && (
+            <small className="bb-note mt-2.5 block">
+              No verification in this case yet.
+            </small>
+          )}
+        </div>
+        <small className="bb-note mt-2.5 block">{note}</small>
+      </CardContent>
+    </Card>
   );
 }

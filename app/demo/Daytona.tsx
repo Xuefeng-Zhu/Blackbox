@@ -8,7 +8,9 @@ import { Play } from "lucide-react";
 import { api } from "@/convex/_generated/api";
 import { Verification, verificationReport } from "@/components/Verification";
 import { examples, demoRepo } from "@/lib/replayTarget";
-import styles from "./daytona.module.css";
+import { Button } from "@/components/ui/button";
+import { Card } from "@/components/ui/card";
+import { cardProse } from "@/components/CaseKit";
 
 const url = process.env.NEXT_PUBLIC_CONVEX_URL;
 type Result = FunctionReturnType<typeof api.daytona.replay>;
@@ -71,51 +73,65 @@ export function Daytona({
 }: ReturnType<typeof useDaytona>) {
   const e = period ? examples.period : examples.coupon;
   return (
-    <section className={styles.card} aria-label="Daytona sandbox">
-      <div className={styles.header}>
-        <h3>Generate a regression test</h3>
-        <button disabled={pending} onClick={replay}>
-          <Play size={14} fill="currentColor" />
-          {pending ? "Verifying…" : "Run in Daytona"}
-        </button>
-      </div>
-      <p>
-        GPT-6 Luna uses the Sentry frame and Entire checkpoint{" "}
-        <code>{e.checkpoint}</code> to generate inputs and a candidate
-        validation rule. Daytona compares both versions of{" "}
-        <a
-          href={`https://github.com/${demoRepo}/blob/${e.commit}/${e.frame}#L${e.line}`}
-          target="_blank"
-          rel="noreferrer"
-        >
-          {e.method}
-        </a>{" "}
-        in isolation. Nothing is deployed.
-      </p>
-      <div role="status">
-        {pending && (
-          <p>
-            Checking the source, generating a test and running three inputs…
-          </p>
-        )}
-        {failure && <p className={styles.failure}>{failure}</p>}
-        {run && !pending && (
-          <Verification
-            result={run.result}
-            status={
-              failure
-                ? "Previous run"
-                : run.cached
-                  ? "Shared result"
-                  : "New run"
-            }
+    <Card
+      role="region"
+      aria-label="Daytona sandbox"
+      className="my-5 p-[clamp(14px,2vw,20px)] [overflow-wrap:anywhere]"
+    >
+      <div className="mb-2.5 flex flex-wrap items-center justify-between gap-2">
+        <h3 className="text-lg font-bold tracking-[-0.035em]">
+          Generate a regression test
+        </h3>
+        <Button disabled={pending} onClick={replay}>
+          <Play
+            size={14}
+            fill="currentColor"
+            data-icon="inline-start"
+            aria-hidden
+            className="text-[#ff8b4b]"
           />
-        )}
+          {pending ? "Verifying…" : "Run in Daytona"}
+        </Button>
       </div>
-      <small>
-        Results are shared for 10 minutes per incident. Only public test
-        evidence is used.
-      </small>
-    </section>
+      <div className={cardProse}>
+        <p>
+          GPT-6 Luna uses the Sentry frame and Entire checkpoint{" "}
+          <code>{e.checkpoint}</code> to generate inputs and a candidate
+          validation rule. Daytona compares both versions of{" "}
+          <a
+            href={`https://github.com/${demoRepo}/blob/${e.commit}/${e.frame}#L${e.line}`}
+            target="_blank"
+            rel="noreferrer"
+          >
+            {e.method}
+          </a>{" "}
+          in isolation. Nothing is deployed.
+        </p>
+        <div role="status">
+          {pending && (
+            <p>
+              Checking the source, generating a test and running three inputs…
+            </p>
+          )}
+          {failure && <p className="text-destructive">{failure}</p>}
+          {run && !pending && (
+            <Verification
+              result={run.result}
+              status={
+                failure
+                  ? "Previous run"
+                  : run.cached
+                    ? "Shared result"
+                    : "New run"
+              }
+            />
+          )}
+        </div>
+        <small className="bb-note mt-2.5 block">
+          Results are shared for 10 minutes per incident. Only public test
+          evidence is used.
+        </small>
+      </div>
+    </Card>
   );
 }

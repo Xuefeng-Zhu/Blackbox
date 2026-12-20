@@ -1,6 +1,6 @@
 # Blackbox
 
-Investigate a production error alongside the AI-assisted change that may have caused it. Blackbox separates release evidence from the results of a controlled test.
+Blackbox is an incident response workspace for on-call engineers. Pick up a Sentry issue, trace the release to a code change, reproduce the failure and test a candidate fix in isolation. Hand the next engineer the evidence, the checks that ran and the current owner in one report.
 
 Visit [Blackbox](https://blackbox-buildbreak.vercel.app/) and choose **Open demo** to try the workspace without signing in. Each chart shows the one controlled Sentry event captured for that case. The timeline shows the available evidence and any verified run.
 
@@ -16,12 +16,15 @@ Use **Replay incident** to step through the timeline. **Generate and test** veri
 
 **Team sign in** opens a shared incident queue for the configured WorkOS organization. An admin can import Sentry issues. Members can claim incidents, hand them off and update their status. Signing out returns to the public homepage.
 
-## Try a handoff without signing in
+## Work an incident from alert to handoff
 
 1. Open the [clock incident](https://blackbox-buildbreak.vercel.app/#case=clock). In a new demo room, Avery is on call and this incident has no owner. Choose **Assign to me**, then **Investigating**.
-2. Reassign it to **Casey**. Switch **Acting as** to Casey in a second tab, then filter by **Mine**. The two tabs keep their own roles and selected incidents.
-3. Compare the recorded evidence and verify a candidate fix. Mark the incident **Mitigated**, then **Resolved**. Open **History** to review the handoff. The incident stays open on screen even when it drops out of the active queue. **Reopen** puts it back.
-4. Use **Export** to save the selected case with its demo status, owner and recent changes. **Reset demo triage** restores the starting assignments and statuses of all three cases for everyone in the room. It leaves the sandbox receipts and questions alone.
+2. **Trace the failure.** Follow the timeline to the Sentry frame. The clock formatter tried to display an invalid timestamp. This case includes a reviewed Git extract. The two Python cases also include the AI coding session linked to the release.
+3. **Check the fix.** Review an existing Daytona run or choose **Generate and test**. Compare the original and proposed behavior for the invalid timestamp and both valid inputs. Check the Node.js and Next.js results separately. Passing these checks does not deploy a change or establish production recovery.
+4. **Hand off the investigation.** Reassign the incident to **Casey**. Switch **Acting as** to Casey in a second tab, then filter by **Mine**. Use **Export** to save the incident evidence, verification results and recent changes. Review the report before sharing it.
+5. **Track the outcome.** In the demo, try **Mitigated**, then **Resolved**. The selected incident stays on screen when it drops out of the active queue. Open **History** to review the changes. **Reopen** puts it back.
+
+**Reset demo triage** restores the starting assignments and statuses of all three cases for everyone in the room. It leaves the sandbox receipts and questions alone.
 
 By default, tabs in one browser profile share a demo room. **Invite teammate** copies a link that lets anyone with it edit the room using fictional roles. Share it only with people you want to collaborate with. **Copy link to this case** shares just the case. **Leave room** returns a guest to their own queue. Room data contains the three cases' triage state and up to 20 recent changes per case. Questions, voice recordings and WorkOS team data are excluded. Demo roles are simulated, and status changes do not update Sentry or deploy a fix.
 
@@ -129,6 +132,10 @@ CONVEX_AGENT_MODE=anonymous npm run dev
 The first run downloads the Convex local backend, writes local configuration to the ignored .env.local file and starts Next.js on [127.0.0.1:3000](http://127.0.0.1:3000). Use a fresh checkout without a previously configured Convex deployment for local-only development. Keep the process running while testing.
 
 Open the homepage and select **Open demo**. Live questions, voice and sandbox verification require their respective Convex settings. Use **Export** to save the current case.
+
+### Interface components
+
+The landing page, workspace and guided demos share shadcn/ui components in `components/ui`. Radix handles menus, selections, keyboard navigation and the mobile incident drawer. Extend the shared variants for new controls. The black, white and orange palette lives in `app/globals.css`, with matching Tailwind utilities in `tailwind.config.ts`. Demo and Team use the same `QueueControls` and `TriageControls` with separate data sources.
 
 ## Optional team workspace
 

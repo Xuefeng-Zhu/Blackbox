@@ -4,6 +4,8 @@ import { ArrowLeft, Download } from "lucide-react";
 import { useDaytona, Daytona } from "../Daytona";
 import { useDemoChat, Luna } from "../Luna";
 import { examples } from "@/lib/replayTarget";
+import { Button } from "@/components/ui/button";
+import { Card } from "@/components/ui/card";
 import "../demo.css";
 
 const e = examples.period;
@@ -24,19 +26,21 @@ export default function Period() {
   }
   return (
     <div className="replay">
-      <header>
-        <nav>
-          <Link href="/" className="brand">
+      <header className="replay-header">
+        <nav aria-label="Demo" className="replay-bar">
+          <Link href="/" className="replay-brand">
             <span aria-hidden /> BLACKBOX
           </Link>
           <span className="demo-tag">Public demo</span>
-          <Link href="/demo" className="work-link">
-            <ArrowLeft size={16} />
-            Coupon incident
-          </Link>
+          <Button asChild variant="ghost" size="sm" className="work-link">
+            <Link href="/demo">
+              <ArrowLeft data-icon="inline-start" aria-hidden />
+              Coupon incident
+            </Link>
+          </Button>
         </nav>
       </header>
-      <main>
+      <main className="replay-main">
         <title>Blackbox · Subscription proration</title>
         <div className="case-id">
           <span />
@@ -44,14 +48,14 @@ export default function Period() {
         </div>
         <div className="case-title">
           <h1>Why did proration fail?</h1>
-          <button
-            className="btn"
+          <Button
+            variant="outline"
             onClick={download}
             disabled={!sandbox.run || sandbox.pending}
           >
-            <Download size={16} />
+            <Download data-icon="inline-start" aria-hidden />
             Export
-          </button>
+          </Button>
         </div>
         <p className="intro">
           A controlled subscription change used identical start and end dates.
@@ -66,9 +70,9 @@ export default function Period() {
           }
         />
         <div className="desk" id="period-proof">
-          <aside>
+          <aside aria-label="Evidence">
             <div className="rail-title">Sentry</div>
-            <p>
+            <p className="rail-fact">
               {e.error} · {e.environment}
             </p>
             <p className="rail-note">
@@ -77,7 +81,7 @@ export default function Period() {
               {e.frame} · L{e.line}
             </p>
             <div className="rail-title">Entire checkpoint</div>
-            <p>
+            <p className="rail-fact">
               <code>{e.checkpoint}</code> · Claude Code
             </p>
             <p className="rail-note">
@@ -92,11 +96,15 @@ export default function Period() {
               . A match alone cannot prove a regression.
             </p>
           </aside>
-          <section className="case-panel">
+          <Card
+            role="region"
+            aria-label="Daytona verification"
+            className="case-panel"
+          >
             <div className="step-body">
               <div className="stage-label">Sentry exception · Line 33</div>
-              <h2>ValueError</h2>
-              <p>
+              <h2 className="step-title">ValueError</h2>
+              <p className="rail-fact">
                 period_end must be at least one whole day after period_start
               </p>
               <Daytona {...sandbox} />
@@ -105,7 +113,7 @@ export default function Period() {
                 Negative amounts represent credits. No real payment took place.
               </p>
             </div>
-          </section>
+          </Card>
         </div>
       </main>
     </div>

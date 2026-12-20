@@ -1,40 +1,36 @@
-import waveform from "@/app/demo/waveform.json";
 import styles from "./landing.module.css";
 
-// Original isometric flight-recorder illustration. Fixed 560×480 viewBox so
-// every label stays inside the drawing at any width.
+// Original isometric flight-recorder illustration, drawn as an incident
+// trace: one orange path runs along the seam through four checkpoints.
+// Fixed 560×480 viewBox so every label stays inside the drawing at any width.
 const slope = 75 / 130;
 const seamY = (x: number) =>
   x <= 280 ? 230 + (x - 150) * slope : 305 - (x - 280) * slope;
-const count = 56;
-// Heights sampled from the recorded question clip's waveform.
-const bars = Array.from({ length: count }, (_, i) => {
-  const x = 44 + (i * (516 - 44)) / (count - 1);
-  const v = waveform[Math.round((i / (count - 1)) * (waveform.length - 1))];
-  const onCube = x > 152 && x < 408;
-  const edge = Math.min(i, count - 1 - i) / 8;
-  return {
-    x,
-    y: seamY(x),
-    h: (onCube ? 10 : 6) + (v / 100) * (onCube ? 46 : 30),
-    fade: onCube ? 1 : Math.min(1, 0.25 + edge * 0.6),
-  };
-});
 const grid = Array.from({ length: 15 }, (_, i) => -140 + i * 60);
+const start = 40;
+const end = 512;
+// The trace follows the seam line, extended past both cube edges.
+const trace = [start, 150, 280, 410, end]
+  .map((x, i) => (i ? "L" : "M") + x + " " + seamY(x).toFixed(1))
+  .join(" ");
+// Each checkpoint sits on the trace; its leader runs to a corner label.
+const checkpoints = [
+  { x: 72, to: "V126" },
+  { x: 214, to: "L132 420h-14" },
+  { x: 346, to: "L444 404h40" },
+  { x: 480, to: "V104" },
+].map(({ x, to }) => {
+  const y = seamY(x);
+  return { x, y, leader: "M" + x + " " + y.toFixed(1) + to };
+});
 
-export default function Recorder({
-  playing,
-  progress,
-}: {
-  playing: boolean;
-  progress: number;
-}) {
+export default function Recorder() {
   return (
     <svg
-      className={styles.recorder + (playing ? " " + styles.playing : "")}
+      className={styles.recorder}
       viewBox="0 0 560 480"
       role="img"
-      aria-label="Illustration: a black flight-recorder cube with an orange seam and a sound waveform running through it, labeled Sentry event, voice, code evidence and sandbox."
+      aria-label="Illustration: a black flight-recorder cube with an orange incident trace along its seam. Four checkpoints are labeled Sentry issue, release evidence, sandbox checks and handoff report."
     >
       <defs>
         <linearGradient id="bbTop" x1="0" y1="0" x2="1" y2="1">
@@ -62,6 +58,18 @@ export default function Recorder({
         <filter id="bbGlow" x="-20%" y="-200%" width="140%" height="500%">
           <feGaussianBlur stdDeviation="5" />
         </filter>
+        <marker
+          id="bbArrow"
+          viewBox="0 0 10 10"
+          refX="6"
+          refY="5"
+          markerWidth="7"
+          markerHeight="7"
+          markerUnits="userSpaceOnUse"
+          orient="auto"
+        >
+          <path d="M0 0 10 5 0 10Z" fill="#ff600d" />
+        </marker>
       </defs>
 
       {/* Technical drawing grid and registration marks */}
@@ -127,65 +135,72 @@ export default function Recorder({
         <path d="M150 227 280 302 410 227v6L280 308 150 233Z" />
       </g>
 
-      {/* Sound waveform running through the seam */}
-      <g className={styles.wave} stroke="#ff600d" strokeLinecap="round">
-        {bars.map((b, i) => {
-          const played = progress > 0 && i / (count - 1) <= progress;
-          return (
-            <line
-              key={i}
-              className={styles.pulse}
-              style={{ animationDelay: (i % 9) * -0.13 + "s" }}
-              x1={b.x}
-              x2={b.x}
-              y1={b.y - b.h / 2}
-              y2={b.y + b.h / 2}
-              strokeWidth={b.fade === 1 ? 2.6 : 2}
-              opacity={b.fade * (progress > 0 && !played ? 0.4 : 0.95)}
-            />
-          );
-        })}
+      {/* Incident trace along the seam */}
+      <g fill="none" strokeLinecap="round" strokeLinejoin="round">
+        <path
+          d={trace}
+          stroke="#ff600d"
+          strokeWidth="2.2"
+          markerEnd="url(#bbArrow)"
+        />
+        <path d="M150 230 280 305 410 230" stroke="#ffd9c2" strokeWidth="1.1" />
+        <path
+          className={styles.flow}
+          d={trace}
+          stroke="#fff4ec"
+          strokeWidth="1.1"
+          strokeDasharray="10 40"
+        />
+      </g>
+      <g stroke="#111113" strokeWidth="1.6">
+        <path d={"M" + (start - 4) + " " + (seamY(start) - 7) + "l8 14"} />
       </g>
 
-      {/* Leader lines and micro labels */}
-      <g className={styles.leaders} fill="none">
-        <path d="M306 140 404 82h48" stroke="#ff600d" />
-        <path d="M64 172v-46" stroke="#8d8a84" />
-        <path d="M206 350 132 420h-14" stroke="#8d8a84" />
-        <path d="M366 330 444 404h40" stroke="#ff600d" />
+      {/* Leader lines, checkpoints and labels */}
+      <g className={styles.leaders} fill="none" stroke="#8d8a84">
+        {checkpoints.map((c) => (
+          <path key={c.x} d={c.leader} />
+        ))}
       </g>
-      <g fill="#ff600d">
-        <circle cx="306" cy="140" r="3" />
-        <circle cx="366" cy="330" r="3" />
-      </g>
-      <g fill="#111113">
-        <circle cx="64" cy="172" r="3" />
-        <circle cx="206" cy="350" r="3" />
+      <g>
+        {checkpoints.map((c) => (
+          <g key={c.x}>
+            <circle
+              cx={c.x}
+              cy={c.y}
+              r="6"
+              fill="#faf8f5"
+              stroke="#ff600d"
+              strokeWidth="2"
+            />
+            <circle cx={c.x} cy={c.y} r="2.2" fill="#111113" />
+          </g>
+        ))}
       </g>
       <g className={styles.labels}>
-        <text x="540" y="78" textAnchor="end">
-          SENTRY EVENT
-        </text>
-        <text x="540" y="92" textAnchor="end" className={styles.sub}>
-          FRAME · RELEASE
-        </text>
         <text x="24" y="104">
-          VOICE
+          <tspan className={styles.num}>01 </tspan>SENTRY ISSUE
         </text>
         <text x="24" y="118" className={styles.sub}>
-          ASSEMBLYAI
+          EXCEPTION · FRAME
         </text>
         <text x="24" y="434">
-          CODE EVIDENCE
+          <tspan className={styles.num}>02 </tspan>RELEASE EVIDENCE
         </text>
         <text x="24" y="448" className={styles.sub}>
-          ENTIRE CHECKPOINT
+          COMMIT · AI SESSION
         </text>
         <text x="540" y="434" textAnchor="end">
-          SANDBOX
+          <tspan className={styles.num}>03 </tspan>SANDBOX CHECKS
         </text>
         <text x="540" y="448" textAnchor="end" className={styles.sub}>
-          DAYTONA · OFFLINE
+          INCIDENT + CONTROLS
+        </text>
+        <text x="540" y="82" textAnchor="end">
+          <tspan className={styles.num}>04 </tspan>HANDOFF REPORT
+        </text>
+        <text x="540" y="96" textAnchor="end" className={styles.sub}>
+          OWNER · STATUS · MARKDOWN
         </text>
       </g>
     </svg>

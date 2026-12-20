@@ -1,15 +1,23 @@
 import type { Metadata } from "next";
 import Home from "./home";
-
+const title = "Blackbox · From alert to handoff";
+const description =
+  "Incident response for SRE teams. Trace a Sentry issue to the release, reproduce the failure and test a fix in a sandbox. Hand the next engineer the evidence in one report. Open the public demo without signing in.";
+const share =
+  "Trace a Sentry issue to the release, test a fix in a sandbox and hand off the evidence in one report. Public demo, no sign-in required.";
 export const metadata: Metadata = {
-  title: "Blackbox · Investigate incidents by voice",
-  description:
-    "Trace a Sentry error to the code and AI coding session behind it, ask questions by voice, hand off ownership and check a candidate fix in an isolated Daytona sandbox. Open the public demo without signing in.",
+  title,
+  description,
   openGraph: {
-    title: "Blackbox · Investigate incidents by voice",
-    description:
-      "From a Sentry event to code evidence, team handoffs and sandbox checks. Public demo, no sign-in required.",
+    title,
+    description: share,
+    siteName: "Blackbox",
     type: "website",
+  },
+  twitter: {
+    card: "summary",
+    title,
+    description: share,
   },
 };
 export default function Page() {
