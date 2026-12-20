@@ -7,6 +7,7 @@ import { api, internal } from "./_generated/api";
 import { checkpoint, controls, event, model, voice } from "../lib/publicRun";
 import { examples } from "../lib/replayTarget";
 import { scrub } from "../lib/investigation";
+import { clockHarness } from "../lib/verification";
 
 const guidance = [
   "You are Blackbox, an incident investigator. Answer the visitor's question in its language, in at most 120 words.",
@@ -40,10 +41,66 @@ const evidence = {
   },
 };
 
+// BB-CLOCK uses synthetic, reviewed display values only. No repository,
+// commit, path, event ID, event time or source text is ever sent.
+const clockGuidance =
+  guidance
+    .replace(
+      "compared original Python with a proposed input validation guard",
+      "compared the original TypeScript function with a proposed display guard, first in Node.js and then through a Next.js route handler",
+    )
+    .replace(
+      "Visitors can select Compare inputs and Run in Daytona.",
+      "Visitors can select Generate and test.",
+    ) +
+  " This case concerns only Blackbox's own clock display function. There is no Entire checkpoint: never cite [Entire], and say so if asked about agent changes. The source is a reviewed Git extract that is not shown publicly. Do not mention coupons, billing, Python or other cases. Only the date of the event is public. If Daytona.harness is supplied, you may state that its 6 Node.js checks and 6 Next.js route checks passed and the incident request moved from HTTP 500 to 200 [Daytona]. Otherwise say no verified run is available and never claim a check passed.";
+const clockEvidence = {
+  Sentry: {
+    issue: "BB-CLOCK",
+    project: "Blackbox",
+    error: "RangeError",
+    message: "Invalid time value",
+    location: "display.ts:205",
+    function: "clock",
+    date: "2026-12-20",
+    events: 1,
+    controlledTest: true,
+  },
+  Source: {
+    kind: "Reviewed Git extract",
+    language: "TypeScript",
+    entireCheckpoint: null,
+    publicLink: null,
+  },
+  Inputs: {
+    note: "Known inputs used for the Daytona check. The first reproduces the incident.",
+    results: [
+      { arg0: 9000000000000000, original: "RangeError", expected: "—" },
+      { arg0: 0, original: "00:00:00", expected: "00:00:00" },
+      {
+        arg0: "2026-12-20T14:32:11Z",
+        original: "14:32:11",
+        expected: "14:32:11",
+      },
+    ],
+  },
+};
+// Assert BB-CLOCK success only from a receipt that matches the harness.
+function clockEvidenceWith(receipt: Parameters<typeof clockHarness>[0]) {
+  const harness = clockHarness(receipt);
+  return harness
+    ? { ...clockEvidence, Daytona: { ...receipt, harness } }
+    : {
+        ...clockEvidence,
+        DaytonaStatus:
+          "No verified Daytona run is available. Do not say any check passed.",
+      };
+}
 export const ask = action({
   args: {
     question: v.string(),
     period: v.optional(v.boolean()),
+    clock: v.optional(v.boolean()),
     previousQuestion: v.optional(v.string()),
     visitor: v.string(),
   },
@@ -62,6 +119,8 @@ export const ask = action({
       )
     )
       throw new ConvexError("Enter a question of 1–500 characters.");
+    if (args.clock !== undefined && (!args.clock || args.period !== undefined))
+      throw new ConvexError("Choose one public case.");
     const status = await ctx.runMutation(internal.demoQuota.reserve, {
       visitor: args.visitor,
     });
@@ -72,33 +131,40 @@ export const ask = action({
         "The public question limit has been reached. Recorded answers are still available.",
       );
     try {
-      const Daytona = await ctx.runQuery(api.replays.latest, {
-        period: args.period,
-      });
-      const data = args.period
-        ? {
-            Sentry: {
-              ...examples.period,
-              controlledTest: true,
-              reason:
-                "period_end must be at least one whole day after period_start",
-            },
-            Entire: {
-              checkpoint: examples.period.checkpoint,
-              commit: examples.period.commit,
-              changedFileCount: 7,
-              source: examples.period.frame,
-            },
-          }
-        : evidence;
+      const Daytona = await ctx.runQuery(
+        api.replays.latest,
+        args.clock ? { clock: true } : { period: args.period },
+      );
+      const data = args.clock
+        ? clockEvidence
+        : args.period
+          ? {
+              Sentry: {
+                ...examples.period,
+                controlledTest: true,
+                reason:
+                  "period_end must be at least one whole day after period_start",
+              },
+              Entire: {
+                checkpoint: examples.period.checkpoint,
+                commit: examples.period.commit,
+                changedFileCount: 7,
+                source: examples.period.frame,
+              },
+            }
+          : evidence;
       const client = new OpenAI({ apiKey: key, timeout: 30000, maxRetries: 0 });
       const reply = await client.responses.create({
         model,
-        instructions: guidance,
+        instructions: args.clock ? clockGuidance : guidance,
         store: false,
         max_output_tokens: 640,
         input: JSON.stringify({
-          evidence: Daytona ? { ...data, Daytona } : data,
+          evidence: args.clock
+            ? clockEvidenceWith(Daytona)
+            : Daytona
+              ? { ...data, Daytona }
+              : data,
           previousQuestion: scrub(args.previousQuestion ?? ""),
           question: scrub(args.question.trim()),
         }),

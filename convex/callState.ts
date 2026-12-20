@@ -1,6 +1,7 @@
 import { ConvexError, v } from "convex/values";
 import { internalMutation, internalQuery } from "./_generated/server";
 import { internal } from "./_generated/api";
+import { caseFor } from "./teamCases";
 import {
   briefing,
   callSeconds,
@@ -14,11 +15,8 @@ const lifetime = 10 * 60_000;
 export const reserve = internalMutation({
   args: { org: v.string(), issue: v.string(), eventUtc: v.string() },
   handler: async (ctx, { org, issue, eventUtc }) => {
-    const row = await ctx.db
-      .query("cases")
-      .withIndex("by_org", (q) => q.eq("org", org))
-      .unique();
-    if (!row || row.data.id !== issue || row.data.time !== eventUtc)
+    const row = await caseFor(ctx, org, issue);
+    if (!row || row.data.time !== eventUtc)
       throw new ConvexError("Reload the current team incident.");
     const last = await ctx.db.query("onCall").order("desc").first();
     if (last && Date.now() - last._creationTime < lifetime)

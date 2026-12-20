@@ -1,13 +1,12 @@
 import { useState } from "react";
-import { ChevronDown, GitBranch, Rocket, Server } from "lucide-react";
 import {
-  before,
-  clock,
-  demo,
-  total,
-  type Incident,
-  type timeline,
-} from "@/lib/incident";
+  ChevronDown,
+  FlaskConical,
+  GitBranch,
+  Rocket,
+  Server,
+} from "lucide-react";
+import { before, clock, demo, total, type Incident } from "@/lib/incident";
 
 export function Chart({
   data: d,
@@ -90,6 +89,7 @@ const icons = {
   agent: Server,
   commit: GitBranch,
   deploy: Rocket,
+  verify: FlaskConical,
   error: () => (
     <svg
       width="22"
@@ -105,11 +105,18 @@ const icons = {
     </svg>
   ),
 };
+type TimelineEntry = {
+  time: string;
+  title: string;
+  summary: string;
+  detail: string;
+  kind: keyof typeof icons;
+};
 export function Timeline({
   events,
   step,
 }: {
-  events: ReturnType<typeof timeline>;
+  events: TimelineEntry[];
   step: number | null;
 }) {
   const [expanded, expand] = useState<number | null>(null);
@@ -143,7 +150,10 @@ export function Timeline({
               <span className={"tile " + e.kind}>
                 <Icon size={21} />
               </span>
-              <time>{e.time} UTC</time>
+              <time>
+                {e.time}
+                {/^\d\d:\d\d/.test(e.time) ? " UTC" : ""}
+              </time>
               <span className="description">
                 <b>{e.title}</b>
                 <span>{e.summary}</span>

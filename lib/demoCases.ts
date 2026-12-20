@@ -1,50 +1,97 @@
-import { checkpoint, controls, event, publicReport, repository } from "./publicRun";
-import { examples, type Example } from "./replayTarget";
+import {
+  checkpoint,
+  controls,
+  event,
+  publicReport,
+  repository,
+} from "./publicRun";
+import { examples } from "./replayTarget";
 import { matches } from "./incident";
 
-// The only two public incidents: reviewed, sanitized Sentry test events linked
-// to public Entire checkpoints. Each recorded exactly one controlled event.
-// Never add generated traffic or a third public case here.
-export type CaseId = Example;
+// The three public incidents. Coupon and period are reviewed Sentry test
+// events linked to public Entire checkpoints. BB-CLOCK is Blackbox's own
+// controlled RangeError: browser data uses safe aliases and the event date
+// only. Its source extract stays on the server.
+export type CaseId = "coupon" | "period" | "clock";
 export type Turn = { question: string; text: string; model: string };
-type Milestone = { at?: string; source: "Entire" | "Sentry"; title: string; detail: string };
+export type Entry = {
+  time: string;
+  title: string;
+  summary: string;
+  detail: string;
+  kind: "agent" | "commit" | "deploy" | "error" | "verify";
+};
 export type DemoCase = {
   id: CaseId;
   label: string;
   issue: string;
-  question: string;
+  title: string;
   summary: string;
+  finding: string;
+  evidence: string[];
+  prompts: string[];
+  service: string;
   error: string;
   message: string;
   environment: string;
+  // Full UTC timestamp when public, otherwise a date.
   time: string;
-  release: string;
-  commit: string;
-  checkpoint: string;
-  agent?: string;
-  created?: string;
-  files?: string[];
+  dateOnly: boolean;
   frame: string;
   line: number;
   method: string;
-  language: "Python";
-  share: "/demo" | "/demo/period";
+  language: "Python" | "TypeScript";
+  // Homepage share URL. Legacy guided pages stay available separately.
+  share: string;
+  guide?: "/demo" | "/demo/period";
+  source: "entire" | "extract";
+  release?: string;
+  commit?: string;
+  checkpoint?: string;
+  agent?: string;
+  created?: string;
+  files?: string[];
   matched: boolean;
-  timeline: Milestone[];
+  timeline: Entry[];
 };
 const p = examples.period;
+const hms = (iso: string) => iso.slice(11, 19);
 export const demoCases: Record<CaseId, DemoCase> = {
   coupon: {
     id: "coupon",
     label: "Coupon lookup",
     issue: event.issue,
-    question: "Why did the coupon fail?",
+    title: "Unknown coupon at checkout",
     summary:
       "A controlled checkout sent an unrecognized coupon to Orbit Billing. Sentry captured one exception.",
+    finding:
+      "apply_coupon raised UnknownCouponError at line 23 because the code was missing from the coupon table. The recorded tests expected that exception, so checkout never handled it.",
+    evidence: [
+      "Sentry captured one `UnknownCouponError` for `" +
+        event.coupon +
+        "` in `" +
+        event.environment +
+        "`.",
+      "Release `orbit-billing@" +
+        checkpoint.commit.slice(0, 8) +
+        "` matches Entire checkpoint `" +
+        checkpoint.id +
+        "` from " +
+        checkpoint.agent +
+        ".",
+      "The checkpoint's new test requires the exception, so the suite passed while checkout had no handling.",
+    ],
+    prompts: [
+      "Why did the coupon fail?",
+      "What changed in the checkpoint?",
+      "Does this prove causation?",
+    ],
+    service: "orbit-billing",
     error: event.error,
     message: "unknown coupon code: '" + event.coupon + "'",
     environment: event.environment,
     time: event.time,
+    dateOnly: false,
     release: event.release,
     commit: checkpoint.commit,
     checkpoint: checkpoint.id,
@@ -55,25 +102,37 @@ export const demoCases: Record<CaseId, DemoCase> = {
     line: event.line,
     method: event.method,
     language: "Python",
-    share: "/demo",
+    share: "/#case=coupon",
+    guide: "/demo",
+    source: "entire",
     matched: matches(event.release, checkpoint.commit),
     timeline: [
       {
-        at: checkpoint.created,
-        source: "Entire",
-        title: "Checkpoint " + checkpoint.id,
+        kind: "agent",
+        time: hms(checkpoint.created),
+        title: "Entire checkpoint " + checkpoint.id,
+        summary:
+          checkpoint.agent + " changed " + checkpoint.files.length + " files.",
         detail:
-          checkpoint.agent +
-          " changed " +
-          checkpoint.files.length +
-          " files, including the coupon lookup and its tests.",
+          "Aug 18, 2026 · Coupon lookup and its tests, including " +
+          event.frame +
+          ".",
       },
       {
-        at: event.time,
-        source: "Sentry",
-        title: event.error,
+        kind: "commit",
+        time: "—",
+        title: "Release matches commit",
+        summary: "orbit-billing@" + checkpoint.commit.slice(0, 8),
         detail:
-          "One controlled event in " +
+          "All 40 characters of the Sentry release match the checkpoint commit. A match alone cannot establish deployment time or causation.",
+      },
+      {
+        kind: "error",
+        time: hms(event.time),
+        title: "Sentry event",
+        summary: event.error,
+        detail:
+          "Dec 19, 2026 · One controlled event in " +
           event.environment +
           " at " +
           event.frame +
@@ -87,13 +146,35 @@ export const demoCases: Record<CaseId, DemoCase> = {
     id: "period",
     label: p.label,
     issue: p.issue,
-    question: "Why did proration fail?",
+    title: "Invalid subscription period",
     summary:
       "A controlled subscription change used identical start and end dates. Can we reject it before calculating a charge?",
+    finding:
+      "prorated_amount_cents raised ValueError at line 33 because the billing period was shorter than one whole day. A caller-side check can reject it before any charge is calculated.",
+    evidence: [
+      "Sentry captured one `ValueError` in `" +
+        p.environment +
+        "` at `proration.py` line " +
+        p.line +
+        ".",
+      "Release matches Entire checkpoint `" +
+        p.checkpoint +
+        "` at commit `" +
+        p.commit.slice(0, 8) +
+        "`.",
+      "The incident input used identical `period_start` and `period_end` values.",
+    ],
+    prompts: [
+      "Why did proration fail?",
+      "What does the checkpoint show?",
+      "Which input triggered it?",
+    ],
+    service: "orbit-billing",
     error: p.error,
     message: "period_end must be at least one whole day after period_start",
     environment: p.environment,
     time: p.time,
+    dateOnly: false,
     release: p.release,
     commit: p.commit,
     checkpoint: p.checkpoint,
@@ -101,21 +182,26 @@ export const demoCases: Record<CaseId, DemoCase> = {
     line: p.line,
     method: p.method,
     language: "Python",
-    share: "/demo/period",
+    share: "/#case=period",
+    guide: "/demo/period",
+    source: "entire",
     matched: matches(p.release, p.commit),
     timeline: [
       {
-        source: "Entire",
-        title: "Checkpoint " + p.checkpoint,
+        kind: "commit",
+        time: "—",
+        title: "Entire checkpoint " + p.checkpoint,
+        summary: "Release matches commit " + p.commit.slice(0, 8),
         detail:
-          "Linked through the full release commit " + p.commit.slice(0, 8) + ".",
+          "Linked through the full release commit. A match alone cannot establish causation.",
       },
       {
-        at: p.time,
-        source: "Sentry",
-        title: p.error,
+        kind: "error",
+        time: hms(p.time),
+        title: "Sentry event",
+        summary: p.error,
         detail:
-          "One controlled event in " +
+          "Dec 20, 2026 · One controlled event in " +
           p.environment +
           " at " +
           p.frame +
@@ -125,23 +211,104 @@ export const demoCases: Record<CaseId, DemoCase> = {
       },
     ],
   },
+  clock: {
+    id: "clock",
+    label: "Clock display",
+    issue: "BB-CLOCK",
+    title: "Clock display RangeError",
+    summary:
+      "A controlled test passed an out-of-range timestamp to Blackbox's own clock display. Sentry captured one RangeError.",
+    finding:
+      "clock raised RangeError at display.ts:205 because it formats any timestamp without checking that the date is valid. A display guard can render a dash instead.",
+    evidence: [
+      "Sentry captured one `RangeError` (`Invalid time value`) in a controlled test on Dec 20, 2026.",
+      "`clock` at `display.ts:205` formats the time with no validity check. The source is a reviewed Git extract.",
+      "No Entire checkpoint exists for this case, so no agent change is attributed.",
+    ],
+    prompts: [
+      "Why did the clock crash?",
+      "Which input triggers it?",
+      "What does the fix change?",
+    ],
+    service: "Blackbox",
+    error: "RangeError",
+    message: "Invalid time value",
+    environment: "controlled test",
+    time: "2026-12-20",
+    dateOnly: true,
+    frame: "display.ts",
+    line: 205,
+    method: "clock",
+    language: "TypeScript",
+    share: "/#case=clock",
+    source: "extract",
+    matched: false,
+    timeline: [
+      {
+        kind: "commit",
+        time: "—",
+        title: "Reviewed Git extract",
+        summary: "display.ts · lines 204–205",
+        detail:
+          "Checked by hash on the server and sent only to GPT-6 Luna and the Daytona sandbox. Not published. No Entire checkpoint.",
+      },
+      {
+        kind: "error",
+        time: "Dec 20",
+        title: "Sentry event",
+        summary: "RangeError",
+        detail:
+          "Dec 20, 2026 · One controlled event in Blackbox at display.ts:205. Only the date is public.",
+      },
+    ],
+  },
 };
 export const caseIds = Object.keys(demoCases) as CaseId[];
+export function readCase(hash: string): CaseId {
+  const id = new URLSearchParams(hash.replace(/^#/, "")).get("case");
+  return id === "period" || id === "clock" ? id : "coupon";
+}
 export const sourceUrl = (c: DemoCase, file = c.frame) =>
-  repository + "/blob/" + c.commit + "/" + file;
-// Recorded inputs at the pinned revision. Null cents marks the incident.
+  c.source === "entire" && c.commit
+    ? repository + "/blob/" + c.commit + "/" + file
+    : undefined;
+// Recorded or known inputs. Incident marks the input that raised.
 export function recordedInputs(id: CaseId) {
+  if (id === "clock")
+    return [
+      {
+        label: "Incident",
+        args: { arg0: 9000000000000000 },
+        outcome: "RangeError",
+        incident: true,
+      },
+      {
+        label: "Control 1",
+        args: { arg0: 0 },
+        outcome: "00:00:00",
+        incident: false,
+      },
+      {
+        label: "Control 2",
+        args: { arg0: "2026-12-20T14:32:11Z" },
+        outcome: "14:32:11",
+        incident: false,
+      },
+    ];
   return id === "coupon"
     ? controls.map((c) => ({
         label: c.code,
-        args: { amount_cents: 1200, code: c.code },
+        args: { amount_cents: 1200, code: c.code } as Record<
+          string,
+          string | number
+        >,
         outcome:
           c.cents === null ? event.error : "$" + (c.cents / 100).toFixed(2),
         incident: c.cents === null,
       }))
     : (p.inputs ?? []).map((args) => ({
         label: "Incident",
-        args,
+        args: args as Record<string, string | number>,
         outcome: p.error,
         incident: true,
       }));
@@ -162,43 +329,58 @@ export function qaMarkdown(turns: Turn[]) {
     ),
   ].join("\n\n");
 }
+function inputsMarkdown(id: CaseId) {
+  return recordedInputs(id)
+    .map((r) => "- `" + JSON.stringify(r.args) + "` → " + r.outcome)
+    .join("\n");
+}
 // Case-scoped Markdown: only this case's evidence, sandbox receipt and Q&A.
 export function caseReport(c: DemoCase, sandbox: string, turns: Turn[]) {
-  const body =
-    c.id === "coupon"
-      ? publicReport("en").trimEnd()
-      : [
-          "# Blackbox · " + c.issue,
-          "Recorded investigation of a controlled test event. No customer traffic.",
-          "## Sentry",
-          [c.time, c.environment, c.error, c.message].join(" · "),
-          c.release,
-          "[" +
-            c.method +
-            " at line " +
-            c.line +
-            "](" +
-            sourceUrl(c) +
-            "#L" +
-            c.line +
-            ")",
-          "## Entire",
-          c.checkpoint +
-            " · [" +
-            c.commit +
-            "](" +
-            repository +
-            "/commit/" +
-            c.commit +
-            ")",
-          c.matched
-            ? "The Sentry release matches the full checkpoint commit. A match alone cannot establish causation."
-            : "The release does not match the checkpoint commit.",
-          "## Incident input",
-          recordedInputs(c.id)
-            .map((r) => "- `" + JSON.stringify(r.args) + "` → " + r.outcome)
-            .join("\n"),
-        ].join("\n\n");
+  let body: string;
+  if (c.id === "coupon") body = publicReport("en").trimEnd();
+  else if (c.id === "clock")
+    body = [
+      "# Blackbox · " + c.issue,
+      "Recorded investigation of a controlled test event in Blackbox. No customer traffic.",
+      "## Sentry",
+      ["2026-12-20", c.environment, c.error, c.message].join(" · "),
+      c.method + " at " + c.frame + ":" + c.line + " (display alias)",
+      "## Source",
+      "Reviewed Git extract · TypeScript · No Entire checkpoint. The extract is not published.",
+      "## Known inputs",
+      inputsMarkdown(c.id),
+    ].join("\n\n");
+  else
+    body = [
+      "# Blackbox · " + c.issue,
+      "Recorded investigation of a controlled test event. No customer traffic.",
+      "## Sentry",
+      [c.time, c.environment, c.error, c.message].join(" · "),
+      c.release,
+      "[" +
+        c.method +
+        " at line " +
+        c.line +
+        "](" +
+        sourceUrl(c) +
+        "#L" +
+        c.line +
+        ")",
+      "## Entire",
+      c.checkpoint +
+        " · [" +
+        c.commit +
+        "](" +
+        repository +
+        "/commit/" +
+        c.commit +
+        ")",
+      c.matched
+        ? "The Sentry release matches the full checkpoint commit. A match alone cannot establish causation."
+        : "The release does not match the checkpoint commit.",
+      "## Incident input",
+      inputsMarkdown(c.id),
+    ].join("\n\n");
   return (
     [
       body,

@@ -40,6 +40,8 @@ export const examples = {
   },
 };
 export const demoRepo = "ffelten/orbit-billing";
+// Cache key of the pinned public BB-CLOCK receipt. Safe placeholder only.
+export const clockKey = "public:BB-CLOCK";
 export type Target = {
   repo: string;
   issue: string;

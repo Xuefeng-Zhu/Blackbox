@@ -37,7 +37,9 @@ export const ask = action({
       });
       input = modelInput(question, demo, result);
     } else {
-      const team = await ctx.runQuery(api.incidents.team, {});
+      const team = await ctx.runQuery(api.incidents.team, {
+        issue: source.issue,
+      });
       const incident = team?.data;
       if (
         !incident ||

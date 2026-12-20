@@ -2,7 +2,7 @@
 
 - **Project:** Blackbox
 - **Event:** Build Break
-- **What it does:** Uses Sentry and Entire evidence to generate regression tests for Python and TypeScript and verify candidate fixes in Daytona.
+- **What it does:** Helps on-call teams assign Sentry incidents, investigate by voice and verify Python or TypeScript fixes in Daytona.
 - **Live app:** https://blackbox-buildbreak.vercel.app/
 - **Repo:** private
 - **Frontend:** Vercel
@@ -13,15 +13,15 @@
 - **Auth:** WorkOS (team mode only)
 - **AI models:** universal-3-pro, universal-2 (optional AssemblyAI transcription), gpt-6-luna (default for optional OpenAI questions)
 - **Started:** 2026-12-19T22:33:32Z
-- **Last updated:** 2026-12-20T05:07:29Z
+- **Last updated:** 2026-12-20T06:01:01Z
 
 ## Partner evidence
 
-- **Convex:** Syncs the demo verification result across clients and stores a team incident snapshot (`convex/schema.ts`, `convex/incidents.ts`, `components/Workspace.tsx`).
+- **Convex:** Syncs the team queue, ownership and status history. Keeps verification results separate by incident (`convex/schema.ts`, `convex/incidents.ts`, `convex/teamCases.ts`, `convex/replays.ts`).
 - **WorkOS:** Optional team login with organization and admin checks, disabled in the public demo (`app/page.tsx`, `app/api/session/route.ts`, `convex/permissions.ts`, `convex/auth.config.ts`).
 - **AssemblyAI:** Transcribes questions from the public microphone, browser call and team workspace (`components/TeamMode.tsx`, `app/demo/OnCall.tsx`, `convex/demoVoice.ts`, `convex/voice.ts`).
 - **Entire:** Reads local checkpoint metadata and links an imported session to a release by full commit SHA (`scripts/checkpoint.mjs`, `lib/incident.ts`, `convex/incidents.ts`).
-- **Sentry:** Optional manual import of an issue and its latest event for a configured project (`convex/incidents.ts`, `lib/incident.ts`).
+- **Sentry:** An admin can import and refresh multiple issues from a configured project (`convex/incidents.ts`, `lib/incident.ts`).
 - **Daytona:** Tests a pinned Python or TypeScript module against a candidate input check from a voice command or button. Convex stores the checked results for the public report and Luna citations (`convex/daytona.ts`, `convex/replays.ts`, `app/demo/Daytona.tsx`).
 
 ## Log
@@ -75,8 +75,15 @@ Connected English and Mandarin on-call commands to the same six Daytona checks (
 Captured a second controlled Sentry event from subscription proration at commit `8460b0c2`, linked to Entire checkpoint `ffbed540a910`. GPT-6 Luna generated a validation rule and test inputs, and Daytona reproduced ValueError at line 33 while preserving both normal results (`convex/daytona.ts`, `lib/replayPlan.ts`).
 Repeated the test using only the imported location and public source, without supplied arguments. A wrong-branch reproduction failed the line check. Numbering the target source helped the next run match. Added a public subscription example and team-scoped results with inspectable code and explicit labels for inferred inputs (`app/demo/period/page.tsx`, `components/Verification.tsx`).
 
-### 2026-12-20 - working tree
+### 2026-12-20 - 1f065d4
 Added a TypeScript runner that compares a direct Node call with a Next.js route in an isolated Daytona sandbox (`lib/typescriptReplay.ts`, `scripts/daytona-next/Dockerfile`).
 Reproduced a controlled Sentry RangeError in Blackbox’s own time formatter. GPT-6 Luna selected a date check. Both runtimes displayed an em dash for the invalid time and preserved both valid results. Verified the application fix against 13 inputs.
 The private self-test used two reviewed lines from Git revision `815d167` and a source digest. No Entire checkpoint was available for this revision. Team imports still require a matching checkpoint.
 Unified the workspace around two reviewed test events. Verified guest case switching, per-case exports, WorkOS sign-in to Team Mode and sign-out back to Demo Mode in a local browser (`components/Workspace.tsx`, `components/DemoMode.tsx`, `components/TeamMode.tsx`).
+
+### 2026-12-20 - working tree
+Added the redacted Blackbox clock failure as the third public investigation. Each case shows its one observed event, timeline, evidence and candidate change in the same workspace (`components/DemoMode.tsx`, `lib/demoCases.ts`).
+Verified the clock guard with GPT-6 Luna and Daytona in six Node.js checks and six Next.js route checks. The Mandarin audio sample went through AssemblyAI and returned the matching shared result (`convex/daytona.ts`, `lib/voiceReplay.ts`).
+Used WorkOS locally to put two Sentry issues in the same queue. Verified separate Entire checkpoints, assignment, live updates in two tabs, reopening and a repeat import that preserved the history (`components/TeamMode.tsx`, `convex/incidents.ts`).
+Tested simultaneous claims with two simulated members. One succeeded and the stale write was rejected. Verified that outsiders could not read team records (`tests/triage.test.ts`).
+Deployed the Convex functions. A fresh production clock run passed in 7.874 seconds. The two earlier public receipts were unchanged. Guest queries returned no team incidents or members.

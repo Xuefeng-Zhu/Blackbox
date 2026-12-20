@@ -1,5 +1,12 @@
 "use client";
-import { useState } from "react";
+import {
+  Component,
+  useCallback,
+  useEffect,
+  useRef,
+  useState,
+  type ReactNode,
+} from "react";
 import { useAction, useMutation, useQuery } from "convex/react";
 import { ConvexError } from "convex/values";
 import type { FunctionReturnType } from "convex/server";
@@ -10,6 +17,16 @@ import { replayPhrase } from "@/lib/voiceReplay";
 import { wavBytes } from "@/lib/voiceClip";
 import { downloadMarkdown } from "@/lib/demoCases";
 import { teamReport } from "@/lib/teamReport";
+import {
+  defaultFilter,
+  filterQueue,
+  queueCounts,
+  selection,
+  statusLabel,
+  statuses,
+  type QueueFilter,
+  type Status,
+} from "@/lib/triage";
 import { verificationReport } from "@/lib/verification";
 import { Luna, useDemoChat } from "@/app/demo/Luna";
 import { Chart } from "./Panels";
@@ -31,21 +48,97 @@ const errorText = (e: unknown, fallback: string) =>
       ? e.message
       : fallback;
 
+class Boundary extends Component<{ children: ReactNode }, { failed: boolean }> {
+  state = { failed: false };
+  static getDerivedStateFromError() {
+    return { failed: true };
+  }
+  render() {
+    return this.state.failed ? (
+      <Empty
+        title="Team incidents could not load"
+        body="Convex rejected or could not complete the request. Reload to try again. No demo data is shown in Team Mode."
+        action={
+          <button className="btn" onClick={() => location.reload()}>
+            Reload
+          </button>
+        }
+      />
+    ) : (
+      this.props.children
+    );
+  }
+}
+
 // Team Mode is mounted only for a signed-in session and keyed by account, so
 // demo questions, receipts and exports never carry over.
-export default function TeamMode({
+export default function TeamMode(props: {
+  settings: Settings;
+  signOut: () => void;
+}) {
+  return (
+    <Boundary>
+      <TeamQueue {...props} />
+    </Boundary>
+  );
+}
+
+function TeamQueue({
   settings,
   signOut,
 }: {
   settings: Settings;
   signOut: () => void;
 }) {
-  const team = useQuery(api.incidents.team, {});
-  if (team === undefined)
-    return (
-      <Empty title="Opening your team workspace…" body="Checking your WorkOS organization and role." />
+  const join = useMutation(api.incidents.join);
+  const queue = useQuery(api.incidents.queue, {});
+  // Register this teammate from the verified WorkOS identity, but only once
+  // the queue confirms org membership. The ref keeps it to a single call per
+  // mount, including Strict Mode's repeated effects.
+  const authorized = !!queue;
+  const joined = useRef<Promise<unknown> | null>(null);
+  const [registration, setRegistration] = useState<"ok" | "failed" | null>(
+    null,
+  );
+  const register = useCallback(() => {
+    const call = join({});
+    joined.current = call;
+    call.then(
+      () => joined.current === call && setRegistration("ok"),
+      () => joined.current === call && setRegistration("failed"),
     );
-  if (team === null)
+  }, [join]);
+  useEffect(() => {
+    if (authorized && !joined.current) register();
+  }, [authorized, register]);
+  const members = useQuery(api.incidents.members, {});
+  // Each viewer keeps their own selection; it survives live updates.
+  const [selected, setSelected] = useState<string | null>(null);
+  const [filter, setFilter] = useState<QueueFilter>(defaultFilter);
+  const items = queue?.items ?? [];
+  const me = members?.find((m) => m.me)?.id ?? null;
+  const visible = filterQueue(items, filter, me);
+  const counts = queueCounts(items, me);
+  const sel = selection(items, visible, selected);
+  // Pin the first choice once. Live reordering, other members' updates or
+  // filters never switch the open incident.
+  if (selected === null && sel.initial) setSelected(sel.initial);
+  const current = sel.current ?? (selected === null ? sel.initial : null);
+  const all: QueueFilter = { search: "", status: "all", owner: "all" };
+  const filtered =
+    filter.search !== "" || filter.status !== "all" || filter.owner !== "all";
+  const team = useQuery(
+    api.incidents.team,
+    !queue ? "skip" : current ? { issue: current } : items.length ? "skip" : {},
+  );
+  if (queue === undefined)
+    return (
+      <Empty
+        title="Opening your team workspace…"
+        body="Checking your WorkOS organization and loading the incident queue."
+      />
+    );
+  if (queue === null)
     return (
       <Empty
         title="No access to this organization"
@@ -57,48 +150,304 @@ export default function TeamMode({
         }
       />
     );
-  const d = team.data;
+  const d = team?.data;
   return (
-    <>
-      <div className="ws-cases" role="tablist" aria-label="Team incidents">
-        {d ? (
-          <button role="tab" aria-selected>
-            <b>{d.title}</b>
-            <small>
-              {d.id} · {d.environment} · Team
-            </small>
-          </button>
-        ) : (
-          <span className="ws-cases-empty">No imported incidents</span>
+    <div className="tq">
+      <aside className="ws-card tq-list" aria-label="Team incident queue">
+        <div className="tq-head">
+          <h2>Team incidents</h2>
+          <span>{items.length}</span>
+        </div>
+        {registration === "failed" && (
+          <p className="tq-register" role="status">
+            Teammate registration failed, so you can&apos;t be assigned yet.{" "}
+            <button
+              className="ws-link"
+              onClick={() => {
+                setRegistration(null);
+                register();
+              }}
+            >
+              Retry
+            </button>
+          </p>
         )}
-      </div>
-      {d ? (
-        <TeamCase
-          key={JSON.stringify([
-            d.id,
-            d.time,
-            d.release,
-            d.evidence?.checkpoint,
-            team.target?.key,
-          ])}
-          team={team}
-          data={d}
-          settings={settings}
+        <input
+          type="search"
+          placeholder="Search ID, title, owner…"
+          aria-label="Search incidents"
+          value={filter.search}
+          onChange={(e) => setFilter({ ...filter, search: e.target.value })}
         />
-      ) : (
-        <div className="ws-empty-grid">
+        <div className="tq-filters">
+          <select
+            aria-label="Filter by status"
+            value={filter.status}
+            onChange={(e) =>
+              setFilter({
+                ...filter,
+                status: e.target.value as QueueFilter["status"],
+              })
+            }
+          >
+            <option value="active">Active ({counts.active})</option>
+            <option value="all">All statuses ({counts.all})</option>
+            {statuses.map((s) => (
+              <option key={s} value={s}>
+                {statusLabel[s]} ({counts[s]})
+              </option>
+            ))}
+          </select>
+          <select
+            aria-label="Filter by owner"
+            value={filter.owner}
+            onChange={(e) =>
+              setFilter({
+                ...filter,
+                owner: e.target.value as QueueFilter["owner"],
+              })
+            }
+          >
+            <option value="all">Anyone</option>
+            <option value="mine">Mine ({counts.mine})</option>
+            <option value="unassigned">Unassigned ({counts.unassigned})</option>
+          </select>
+        </div>
+        {sel.hidden ? (
+          <div className="tq-hidden" role="status">
+            <span>
+              <b>{current}</b> is outside current filters.
+            </span>
+            <button className="ws-link" onClick={() => setFilter(all)}>
+              Show all
+            </button>
+          </div>
+        ) : (
+          filtered && (
+            <div className="tq-hidden">
+              <span>
+                Showing {visible.length} of {items.length}
+              </span>
+              <button className="ws-link" onClick={() => setFilter(all)}>
+                Show all
+              </button>
+            </div>
+          )
+        )}
+        <div className="tq-items" role="listbox" aria-label="Incidents">
+          {visible.map((i) => (
+            <button
+              key={i.id}
+              role="option"
+              aria-selected={i.id === current}
+              onClick={() => setSelected(i.id)}
+            >
+              <span className="tq-row">
+                <b>{i.title}</b>
+                <span className={"tq-status " + i.status}>
+                  {statusLabel[i.status]}
+                </span>
+              </span>
+              <small>
+                {i.id} · {i.environment} ·{" "}
+                {i.owner ? i.owner.name : "Unassigned"}
+              </small>
+            </button>
+          ))}
+          {!items.length && (
+            <p className="ws-note">No imported incidents yet.</p>
+          )}
+          {!!items.length && !visible.length && (
+            <p className="ws-note">No incidents match these filters.</p>
+          )}
+        </div>
+      </aside>
+      <div className="tq-detail">
+        {sel.missing ? (
           <Empty
-            title="No team incident yet"
-            body={
-              team.admin
-                ? "Import an issue from your Sentry project to start. Then attach the Entire session metadata for its release."
-                : "An organization admin has not imported an incident. Demo cases are not shown in Team Mode."
+            title="Incident no longer available"
+            body="The incident you had open is no longer in this team's queue."
+            action={
+              <button
+                className="btn"
+                onClick={() => setSelected(sel.initial)}
+                disabled={!sel.initial}
+              >
+                Open the first incident
+              </button>
             }
           />
-          <TeamControls team={team} settings={settings} />
-        </div>
+        ) : team === undefined ? (
+          <Empty
+            title="Loading incident…"
+            body="Reading the selected incident."
+          />
+        ) : team === null ? (
+          <Empty
+            title="No access"
+            body="This session can no longer read team incidents."
+          />
+        ) : d ? (
+          <>
+            <TriageBar team={team} members={members ?? []} />
+            <TeamCase
+              key={JSON.stringify([
+                d.id,
+                d.time,
+                d.release,
+                d.evidence?.checkpoint,
+                team.target?.key,
+              ])}
+              team={team}
+              data={d}
+              settings={settings}
+              onSynced={setSelected}
+            />
+          </>
+        ) : (
+          <div className="ws-empty-grid">
+            <Empty
+              title="No team incident yet"
+              body={
+                team.admin
+                  ? "Import an issue from your Sentry project to start. Then attach the Entire session metadata for its release."
+                  : "An organization admin has not imported an incident. Demo cases are not shown in Team Mode."
+              }
+            />
+            <TeamControls
+              team={team}
+              settings={settings}
+              onSynced={setSelected}
+            />
+          </div>
+        )}
+      </div>
+    </div>
+  );
+}
+
+type Members = NonNullable<FunctionReturnType<typeof api.incidents.members>>;
+function TriageBar({ team, members }: { team: Team; members: Members }) {
+  const assign = useMutation(api.incidents.assign);
+  const setStatus = useMutation(api.incidents.setStatus);
+  const [busy, setBusy] = useState(false);
+  const [message, setMessage] = useState("");
+  const t = team.triage;
+  const d = team.data;
+  if (!t || !d) return null;
+  const triage = t;
+  async function run(task: () => Promise<unknown>) {
+    setBusy(true);
+    setMessage("");
+    try {
+      await task();
+    } catch (e) {
+      setMessage(errorText(e, "Could not update the incident."));
+    } finally {
+      setBusy(false);
+    }
+  }
+  const base = { issue: d.id, version: triage.version };
+  const mine = !!team.me && triage.owner?.id === team.me;
+  return (
+    <section className="ws-card tq-triage" aria-label="Owner and status">
+      <div className="tq-statuses" role="group" aria-label="Status">
+        {statuses.map((s) => (
+          <button
+            key={s}
+            aria-pressed={triage.status === s}
+            className={"tq-status " + s}
+            disabled={busy || triage.status === s}
+            onClick={() => run(() => setStatus({ ...base, status: s }))}
+          >
+            {statusLabel[s]}
+          </button>
+        ))}
+        {(triage.status === "resolved" || triage.status === "mitigated") && (
+          <button
+            className="btn"
+            disabled={busy}
+            onClick={() => run(() => setStatus({ ...base, status: "open" }))}
+          >
+            Reopen
+          </button>
+        )}
+      </div>
+      <div className="tq-owner">
+        <span>
+          Owner <b>{triage.owner?.name ?? "Unassigned"}</b>
+        </span>
+        {!mine && (
+          <button
+            className="btn"
+            disabled={busy}
+            onClick={() => run(() => assign({ ...base, owner: "me" }))}
+          >
+            Assign to me
+          </button>
+        )}
+        {triage.owner && (
+          <button
+            className="btn"
+            disabled={busy}
+            onClick={() => run(() => assign({ ...base, owner: "none" }))}
+          >
+            Unassign
+          </button>
+        )}
+        <select
+          aria-label="Reassign to a teammate"
+          value=""
+          disabled={busy || members.length < 2}
+          onChange={(e) => {
+            const owner = e.target.value as Members[number]["id"];
+            if (owner) void run(() => assign({ ...base, owner }));
+          }}
+        >
+          <option value="">Reassign…</option>
+          {members
+            .filter((m) => m.id !== triage.owner?.id)
+            .map((m) => (
+              <option key={m.id} value={m.id}>
+                {m.name}
+                {m.me ? " (you)" : ""}
+              </option>
+            ))}
+        </select>
+      </div>
+      {message && (
+        <p className="ws-alert" role="alert">
+          {message}
+        </p>
       )}
-    </>
+      {triage.history.length > 0 && (
+        <details className="tq-history">
+          <summary>History ({triage.history.length})</summary>
+          <ol>
+            {[...triage.history].reverse().map((h, i) => (
+              <li key={i}>
+                <time>
+                  {new Date(h.at).toISOString().slice(0, 16).replace("T", " ")}{" "}
+                  UTC
+                </time>{" "}
+                {h.by}{" "}
+                {h.kind === "status"
+                  ? "set status " +
+                    statusLabel[(h.to ?? "open") as Status] +
+                    " (was " +
+                    statusLabel[(h.from ?? "open") as Status] +
+                    ")"
+                  : h.to
+                    ? "assigned " +
+                      h.to +
+                      (h.from ? " (was " + h.from + ")" : "")
+                    : "unassigned " + (h.from ?? "")}
+              </li>
+            ))}
+          </ol>
+        </details>
+      )}
+    </section>
   );
 }
 
@@ -169,10 +518,12 @@ function TeamCase({
   team,
   data: d,
   settings,
+  onSynced,
 }: {
   team: Team;
   data: Incident;
   settings: Settings;
+  onSynced: (issue: string) => void;
 }) {
   const ask = useAction(api.investigate.ask);
   const transcribe = useAction(api.voice.transcribe);
@@ -250,23 +601,30 @@ function TeamCase({
         time={d.time}
         title={d.title}
         badges={[
-          { label: "Team · Sentry import", tone: "gray" },
+          {
+            label: statusLabel[team.triage?.status ?? "open"],
+            tone: team.triage?.status === "resolved" ? "green" : undefined,
+          },
           ...(team.verification
             ? [{ label: "Verified in Daytona", tone: "green" as const }]
-            : [{ label: "Investigating" }]),
+            : []),
         ]}
         summary={
           e
             ? "The Sentry release matches an Entire checkpoint. Review the changed files before attributing the error to the agent."
             : "This Sentry event has no linked agent change. Import Entire session metadata with a matching commit to compare evidence."
         }
-        meta={{ service: d.service, environment: d.environment, release: d.release }}
+        meta={{
+          service: d.service,
+          environment: d.environment,
+          release: d.release,
+        }}
         actions={
           <ExportButton
             onClick={() =>
               downloadMarkdown(
                 d.id + "-postmortem.md",
-                teamReport(d, team.verification, chat.turns),
+                teamReport(d, team.verification, chat.turns, team.triage),
               )
             }
           />
@@ -308,7 +666,9 @@ function TeamCase({
                         {d.fault &&
                           (f === d.fault.path ||
                             d.fault.path.endsWith("/" + f) ||
-                            f.endsWith("/" + d.fault.path)) && <b>Error site</b>}
+                            f.endsWith("/" + d.fault.path)) && (
+                            <b>Error site</b>
+                          )}
                       </span>
                     ))
                   ) : (
@@ -318,8 +678,8 @@ function TeamCase({
               </>
             ) : (
               <p className="ws-note">
-                Attach the Entire session metadata.json whose commit matches
-                the full SHA in release <code>{d.release}</code>.
+                Attach the Entire session metadata.json whose commit matches the
+                full SHA in release <code>{d.release}</code>.
               </p>
             )}
           </Card>
@@ -359,14 +719,22 @@ function TeamCase({
             }
             note="Receipts are scoped to your organization and this incident. No deployment."
           />
-          <TeamControls team={team} settings={settings} />
+          <TeamControls team={team} settings={settings} onSynced={onSynced} />
         </div>
       </div>
     </>
   );
 }
 
-function TeamControls({ team, settings }: { team: Team; settings: Settings }) {
+function TeamControls({
+  team,
+  settings,
+  onSynced,
+}: {
+  team: Team;
+  settings: Settings;
+  onSynced: (issue: string) => void;
+}) {
   const sync = useAction(api.incidents.sync);
   const dial = useAction(api.phone.dial);
   const attach = useMutation(api.incidents.attach);
@@ -388,8 +756,8 @@ function TeamControls({ team, settings }: { team: Team; settings: Settings }) {
     <Card source="Team controls · WorkOS admin" title="Imports and on-call">
       {!team.admin ? (
         <p className="ws-note">
-          Only an organization admin can import incidents, attach checkpoints
-          or call the on-call engineer.
+          Only an organization admin can import incidents, attach checkpoints or
+          call the on-call engineer.
         </p>
       ) : (
         <>
@@ -401,14 +769,14 @@ function TeamControls({ team, settings }: { team: Team; settings: Settings }) {
                 new FormData(event.currentTarget).get("id"),
               );
               void handle(async () => {
-                await sync({ issueId });
+                const issue = await sync({ issueId });
+                // Select the imported incident for this viewer.
+                if (typeof issue === "string") onSynced(issue);
                 setMessage("Imported the latest Sentry event.");
               });
             }}
           >
-            <label htmlFor="sentry-id">
-              {d ? "Replace with another Sentry issue" : "Import a Sentry issue"}
-            </label>
+            <label htmlFor="sentry-id">Import or refresh a Sentry issue</label>
             <div>
               <input
                 id="sentry-id"
@@ -451,8 +819,10 @@ function TeamControls({ team, settings }: { team: Team; settings: Settings }) {
                           metadata.intent,
                       )
                     ) {
-                      await attach({ metadata });
-                      setMessage("Checkpoint " + metadata.checkpoint + " linked.");
+                      await attach({ metadata, issue: d.id });
+                      setMessage(
+                        "Checkpoint " + metadata.checkpoint + " linked.",
+                      );
                     }
                   });
                 }}

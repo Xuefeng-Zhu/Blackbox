@@ -77,7 +77,7 @@ export type ChatScope = {
 };
 export function useDemoChat(
   replay: ReturnType<typeof useDaytona>["replay"],
-  period = false,
+  period: boolean | "clock" = false,
   backend?: ChatBackend,
   scope?: ChatScope,
 ) {
@@ -140,7 +140,7 @@ export function useDemoChat(
             {
               visitor: visitor.current,
               question,
-              period,
+              ...(period === "clock" ? { clock: true } : { period }),
               previousQuestion: turns.at(-1)?.question,
             },
           );

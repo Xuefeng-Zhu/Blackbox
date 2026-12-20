@@ -50,6 +50,7 @@ export function Verification({
       </details>
       <details className={styles.code}>
         <summary>{kind.testLabel}</summary>
+        {kind.private && <small>{kind.usage}</small>}
         <pre>{d.tests}</pre>
       </details>
       <small>

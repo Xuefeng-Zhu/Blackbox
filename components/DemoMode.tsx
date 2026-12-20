@@ -1,163 +1,537 @@
 "use client";
 import { useEffect, useState } from "react";
-import { ArrowUpRight, Check, CircleAlert, FileCode2 } from "lucide-react";
+import {
+  ArrowRight,
+  ArrowUpRight,
+  AudioLines,
+  Box,
+  Calendar,
+  Check,
+  ChevronRight,
+  CircleAlert,
+  FileCode2,
+  FlaskConical,
+  Mic,
+  PhoneIncoming,
+  Play,
+  Server,
+  Square,
+  Upload,
+} from "lucide-react";
 import { useDaytona } from "@/app/demo/Daytona";
-import { Luna, useDemoChat } from "@/app/demo/Luna";
+import { EvidenceText, useDemoChat, type ChatScope } from "@/app/demo/Luna";
+import { OnCall } from "@/app/demo/OnCall";
 import DecisionReplay from "@/app/demo/DecisionReplay";
 import {
-  caseIds,
   caseReport,
   demoCases,
   downloadMarkdown,
+  readCase,
   recordedInputs,
   sourceUrl,
   type CaseId,
+  type DemoCase,
+  type Entry,
 } from "@/lib/demoCases";
+import { clock } from "@/lib/incident";
+import { replayPhrase } from "@/lib/voiceReplay";
+import { resultSummary, verificationKind } from "@/lib/verification";
 import { demoRepo } from "@/lib/replayTarget";
 import { repository } from "@/lib/publicRun";
-import {
-  Card,
-  CaseHeader,
-  EvidenceTimeline,
-  ExportButton,
-  SandboxCard,
-  ShareButton,
-  goToEvidence,
-} from "./CaseKit";
+import { Timeline } from "./Panels";
+import { Card, SandboxCard, goToEvidence, utcDate } from "./CaseKit";
 
-function readCase(): CaseId {
-  const id = new URLSearchParams(location.hash.slice(1)).get("case");
-  return id === "period" ? "period" : "coupon";
-}
-// Demo Mode. Each case owns its chat and Daytona state, so switching never
-// mixes questions, receipts or exports between incidents.
-export default function DemoMode({ notify }: { notify: (s: string) => void }) {
+// BB-CLOCK voice copy. Synthetic evidence only.
+const clockScope: ChatScope = {
+  issue: "BB-CLOCK",
+  briefing:
+    "Sentry caught one RangeError in Blackbox's clock display during a controlled test. The source is a reviewed Git extract with no Entire checkpoint. To test a display fix in Daytona, say, " +
+    replayPhrase +
+    ". Or ask a question.",
+  samples: true,
+  idle: "Live Q&A on the synthetic test evidence. No sign-in needed.",
+  active:
+    "OpenAI receives this question and the previous one. Omit private details.",
+  footer: "Synthetic test evidence only. Omit private details.",
+};
+type Sandbox = ReturnType<typeof useDaytona>;
+type Chat = ReturnType<typeof useDemoChat>;
+
+// Demo Mode with the three public cases. Each case owns its chat and Daytona
+// state, so switching never mixes questions, receipts or exports.
+export default function DemoMode({ openCases }: { openCases: () => void }) {
   const [active, setActive] = useState<CaseId>("coupon");
   useEffect(() => {
-    const frame = requestAnimationFrame(() => setActive(readCase()));
-    const sync = () => setActive(readCase());
+    const sync = () => setActive(readCase(location.hash));
+    const frame = requestAnimationFrame(sync);
     window.addEventListener("hashchange", sync);
     return () => {
       cancelAnimationFrame(frame);
       window.removeEventListener("hashchange", sync);
     };
   }, []);
-  const coupon = useDaytona(active === "coupon");
-  const period = useDaytona(active === "period", true);
-  const chats = {
-    coupon: useDemoChat(coupon.replay),
-    period: useDemoChat(period.replay, true),
+  const sandboxes = {
+    coupon: useDaytona(active === "coupon"),
+    period: useDaytona(active === "period", true),
+    clock: useDaytona(active === "clock", "clock"),
   };
-  const sandboxes = { coupon, period };
-  function select(id: CaseId) {
-    history.replaceState(null, "", "#case=" + id);
-    setActive(id);
-  }
-  const c = demoCases[active];
-  const sandbox = sandboxes[active];
-  const chat = chats[active];
-  const inputs = recordedInputs(active);
+  const chats = {
+    coupon: useDemoChat(sandboxes.coupon.replay),
+    period: useDemoChat(sandboxes.period.replay, true),
+    clock: useDemoChat(sandboxes.clock.replay, "clock", undefined, clockScope),
+  };
+  return (
+    <CaseView
+      key={active}
+      c={demoCases[active]}
+      sandbox={sandboxes[active]}
+      chat={chats[active]}
+      openCases={openCases}
+    />
+  );
+}
+
+function CaseView({
+  c,
+  sandbox,
+  chat,
+  openCases,
+}: {
+  c: DemoCase;
+  sandbox: Sandbox;
+  chat: Chat;
+  openCases: () => void;
+}) {
+  const receipt = sandbox.run?.result;
+  const events: Entry[] = receipt
+    ? [
+        ...c.timeline,
+        {
+          kind: "verify",
+          time: clock(receipt.finishedAt),
+          title: "Daytona verification",
+          summary: verificationKind(receipt).summary,
+          detail:
+            "Original and candidate compared on three inputs in an offline sandbox. No fix was deployed.",
+        },
+      ]
+    : c.timeline;
+  const [step, setStep] = useState<number | null>(null);
+  useEffect(() => {
+    if (step === null) return;
+    const timer = setTimeout(
+      () => setStep(step + 1 < events.length ? step + 1 : null),
+      2200,
+    );
+    return () => clearTimeout(timer);
+  }, [step, events.length]);
+  const errorAt = c.timeline.findIndex((e) => e.kind === "error");
   return (
     <>
-      <div className="ws-cases" role="tablist" aria-label="Demo incidents">
-        {caseIds.map((id) => {
-          const item = demoCases[id];
-          return (
-            <button
-              key={id}
-              role="tab"
-              aria-selected={id === active}
-              onClick={() => select(id)}
-            >
-              <b>{item.label}</b>
-              <small>
-                {item.issue} · {item.error} · {item.language}
-              </small>
-            </button>
-          );
-        })}
+      <div className="crumb">
+        <button onClick={openCases}>Incidents</button>
+        <span>/</span>
+        {c.issue}
       </div>
-      <div role="tabpanel" aria-label={c.label} key={active}>
-        <CaseHeader
-          issue={c.issue}
-          time={c.time}
-          title={c.question}
-          badges={[
-            { label: "Real Sentry + Entire", tone: "green" },
-            { label: "Controlled test · 1 event", tone: "gray" },
-          ]}
-          summary={c.summary}
-          meta={{
-            service: "orbit-billing",
-            environment: c.environment,
-            release: c.release,
+      <div className="headline">
+        <div className="name">
+          <h1>{c.title}</h1>
+          <span className={receipt ? "badge green" : "badge"}>
+            {receipt ? "Fix verified" : "Investigating"}
+          </span>
+        </div>
+        <div className="actions">
+          <button
+            className="btn primary"
+            onClick={() => setStep(step === null ? 0 : null)}
+          >
+            {step === null ? (
+              <Play fill="currentColor" />
+            ) : (
+              <Square fill="currentColor" />
+            )}
+            {step === null ? "Replay incident" : "Stop replay"}
+          </button>
+          <button
+            className="btn"
+            onClick={() =>
+              downloadMarkdown(
+                c.issue + "-investigation.md",
+                caseReport(c, sandbox.report, chat.turns),
+              )
+            }
+          >
+            <Upload />
+            Export
+          </button>
+        </div>
+      </div>
+      <div className="meta">
+        <span>
+          <Box />
+          {c.service}
+        </span>
+        <span>
+          <Server />
+          {c.environment}
+        </span>
+        <span>
+          <Calendar />
+          {utcDate(c.time)}
+          {c.dateOnly ? "" : " " + c.time.slice(11, 16) + " UTC"}
+        </span>
+      </div>
+      <div className="grid">
+        <div className="left">
+          <EventChart c={c} shown={step === null || step >= errorAt} />
+          <Timeline events={events} step={step} />
+        </div>
+        <Investigation c={c} sandbox={sandbox} chat={chat} />
+      </div>
+      <Details c={c} sandbox={sandbox} />
+    </>
+  );
+}
+
+// One real event. No synthetic buckets: a single marker at its UTC time, or
+// centered on the date when only the date is public.
+function EventChart({ c, shown }: { c: DemoCase; shown: boolean }) {
+  const [hover, setHover] = useState(false);
+  const d = new Date(c.time);
+  const at = c.dateOnly
+    ? 50
+    : ((d.getUTCHours() * 3600 + d.getUTCMinutes() * 60 + d.getUTCSeconds()) /
+        86400) *
+      100;
+  const when = c.dateOnly ? utcDate(c.time) : c.time.slice(11, 19) + " UTC";
+  return (
+    <section className="chart">
+      <div className="row">
+        <h2>Error volume</h2>
+        <span>
+          Total <b>{shown ? 1 : 0}</b> event
+        </span>
+      </div>
+      <div className="plot">
+        <div className="units">Events</div>
+        {[0, 1].map((n) => (
+          <div key={n} className="tick" style={{ bottom: n * 100 + "%" }}>
+            <span>{n}</span>
+          </div>
+        ))}
+        <div
+          className="ws-event"
+          style={{ left: at + "%" }}
+          onMouseEnter={() => setHover(true)}
+          onMouseLeave={() => setHover(false)}
+          role="img"
+          aria-label={"1 event · " + when}
+        >
+          <i style={{ height: shown ? "100%" : 0 }} />
+        </div>
+        {c.dateOnly ? (
+          <span className="xlabel" style={{ left: "50%" }}>
+            {utcDate(c.time)}
+          </span>
+        ) : (
+          ["00:00", "06:00", "12:00", "18:00", "24:00"].map((label, i) => (
+            <span key={label} className="xlabel" style={{ left: i * 25 + "%" }}>
+              {label}
+            </span>
+          ))
+        )}
+        {hover && shown && (
+          <div
+            className="tooltip"
+            style={{ left: Math.min(86, Math.max(14, at)) + "%" }}
+          >
+            {when} · 1 event
+          </div>
+        )}
+        <div className="axis">
+          {c.dateOnly ? "Date (UTC)" : "Time (UTC) · " + utcDate(c.time)}
+        </div>
+      </div>
+    </section>
+  );
+}
+
+function Investigation({
+  c,
+  sandbox,
+  chat,
+}: {
+  c: DemoCase;
+  sandbox: Sandbox;
+  chat: Chat;
+}) {
+  const [voice, setVoice] = useState<"call" | "mic" | null>(null);
+  const receipt = sandbox.run?.result;
+  const kind = receipt ? verificationKind(receipt) : null;
+  const last = chat.turns.at(-1);
+  const rows = receipt?.results ?? [];
+  return (
+    <section className="investigate">
+      <h2>
+        <AudioLines size={28} color="#ff630e" />
+        Investigation
+      </h2>
+      <p>{c.finding}</p>
+      <h3>Evidence</h3>
+      <ol>
+        {c.evidence.map((text) => (
+          <li key={text}>
+            <div>
+              <EvidenceText text={text} go={goToEvidence} />
+            </div>
+          </li>
+        ))}
+      </ol>
+      {receipt?.detail && (
+        <>
+          <h3>
+            Relevant change <code>{receipt.detail.frame}</code>
+          </h3>
+          {/* Generated candidate only. The original source is never shown. */}
+          <div className="diff" aria-label="Candidate change">
+            <div>{receipt.detail.frame} · generated caller-side validation</div>
+            <div>
+              @@ {receipt.detail.method} · L{receipt.detail.line} @@
+            </div>
+            <div className="del">
+              − {receipt.detail.method}(…) without validation
+            </div>
+            {receipt.detail.candidate.split("\n").map((line, i) => (
+              <div className="add" key={i}>
+                + {line}
+              </div>
+            ))}
+          </div>
+        </>
+      )}
+      <div className="verify">
+        <button
+          className="btn primary ws-generate"
+          disabled={sandbox.pending}
+          onClick={() => void sandbox.replay()}
+        >
+          <FlaskConical />
+          {sandbox.pending ? "Verifying…" : "Generate and test"}
+        </button>
+        <span>
+          GPT-6 Luna + Daytona ·{" "}
+          {c.language === "TypeScript"
+            ? "Node.js and Next.js"
+            : "Python sandbox"}
+        </span>
+      </div>
+      <div role="status">
+        {sandbox.pending && (
+          <p className="ws-note">
+            Generating a test and running three inputs in Daytona…
+          </p>
+        )}
+        {sandbox.failure && <p className="ws-alert">{sandbox.failure}</p>}
+        {receipt && kind && !sandbox.pending && (
+          <div className="results">
+            <b>
+              <Check size={15} /> {kind.summary}
+            </b>
+            <p>
+              {resultSummary(rows, !!sandbox.run?.cached)}{" "}
+              {/* A button, not a hash link: the hash selects the case. */}
+              <button
+                type="button"
+                className="ws-link"
+                onClick={() => goToEvidence(4)}
+              >
+                Full receipt
+              </button>
+            </p>
+          </div>
+        )}
+      </div>
+      <div className="questions" id="luna-qa">
+        {last || chat.pending || chat.failure ? (
+          <div className="response" role="status" aria-live="polite">
+            <div className="row">
+              <strong dir="auto">{chat.pending || last?.question}</strong>
+              <button
+                disabled={!!chat.pending}
+                onClick={chat.clear}
+                aria-label="Show suggested questions"
+              >
+                ×
+              </button>
+            </div>
+            {chat.pending ? (
+              "Checking the evidence…"
+            ) : chat.failure ? (
+              <span role="alert">{chat.failure}</span>
+            ) : last ? (
+              <>
+                <div dir="auto" style={{ whiteSpace: "pre-wrap" }}>
+                  <EvidenceText text={last.text} go={goToEvidence} />
+                </div>
+                <small>
+                  {last.model === "Daytona"
+                    ? "Daytona · Voice command"
+                    : "GPT-6 Luna · OpenAI · " + last.model}
+                </small>
+              </>
+            ) : null}
+            {chat.turns.length > 1 && !chat.pending && (
+              <details className="ws-earlier">
+                <summary>Earlier questions ({chat.turns.length - 1})</summary>
+                {chat.turns.slice(0, -1).map((t, i) => (
+                  <p key={i}>
+                    <strong dir="auto">{t.question}</strong>
+                    <br />
+                    <EvidenceText text={t.text} go={goToEvidence} />
+                  </p>
+                ))}
+              </details>
+            )}
+          </div>
+        ) : (
+          <>
+            <h3>Suggested follow-up questions</h3>
+            <div className="chips">
+              {c.prompts.map((q) => (
+                <button key={q} onClick={() => void chat.ask(q)}>
+                  {q}
+                  <ChevronRight size={14} />
+                </button>
+              ))}
+            </div>
+          </>
+        )}
+        <div className="mode ws-mode-row">
+          <span>
+            {chat.scope?.idle ??
+              "GPT-6 Luna · Sends your question and the public test evidence"}
+          </span>
+          <button
+            type="button"
+            className="ws-oncall"
+            disabled={!!chat.pending}
+            onClick={() => setVoice("call")}
+          >
+            <PhoneIncoming size={14} />
+            Try on-call
+          </button>
+        </div>
+        <form
+          className="ask"
+          onSubmit={(e) => {
+            e.preventDefault();
+            void chat.ask(chat.draft);
           }}
-          actions={
-            <>
-              <ShareButton path={c.share} notify={notify} />
-              <ExportButton
-                onClick={() =>
-                  downloadMarkdown(
-                    c.issue + "-investigation.md",
-                    caseReport(c, sandbox.report, chat.turns),
-                  )
-                }
-              />
-            </>
-          }
+        >
+          <input
+            placeholder="Ask about this incident…"
+            aria-label="Ask about this incident"
+            value={chat.draft}
+            maxLength={500}
+            readOnly={!!chat.pending}
+            onChange={(e) => chat.setDraft(e.target.value)}
+          />
+          <button
+            type="button"
+            className="icon"
+            aria-label="Ask by microphone with AssemblyAI"
+            title="Ask by microphone with AssemblyAI"
+            disabled={!!chat.pending}
+            onClick={() => setVoice("mic")}
+          >
+            <Mic size={19} />
+          </button>
+          <button
+            className="submit"
+            disabled={!!chat.pending || !chat.draft.trim()}
+            aria-label="Send question"
+          >
+            <ArrowRight size={20} />
+          </button>
+        </form>
+      </div>
+      {voice && (
+        <OnCall
+          chat={chat}
+          call={voice === "call"}
+          close={() => setVoice(null)}
         />
-        <Luna chat={chat} go={goToEvidence} />
-        <div className="ws-grid">
-          <div className="ws-col">
-            <Card
-              id="ev-sentry"
-              source="Sentry · latest event"
-              title={c.error}
-              aside={<span className="ws-count">1 event</span>}
-            >
-              <div className="trace">
-                <div className="trace-title">
-                  <span>
-                    <FileCode2 size={17} />
-                    {c.frame}
-                  </span>
+      )}
+    </section>
+  );
+}
+
+// Below the fold: full evidence and the complete receipt.
+function Details({ c, sandbox }: { c: DemoCase; sandbox: Sandbox }) {
+  const inputs = recordedInputs(c.id);
+  const link = sourceUrl(c);
+  const ts = c.language === "TypeScript";
+  return (
+    <div className="ws-details">
+      <h2>Evidence and verification</h2>
+      <div className="ws-grid">
+        <div className="ws-col">
+          <Card
+            id="ev-sentry"
+            source="Sentry · latest event"
+            title={c.error}
+            aside={<span className="ws-count">1 event</span>}
+          >
+            <div className="trace">
+              <div className="trace-title">
+                <span>
+                  <FileCode2 size={17} />
+                  {c.frame}
+                </span>
+                {link ? (
                   <a
-                    href={sourceUrl(c) + "#L" + c.line}
+                    href={link + "#L" + c.line}
                     target="_blank"
                     rel="noreferrer"
                   >
                     L{c.line} <ArrowUpRight size={15} />
                   </a>
-                </div>
-                {active === "coupon" && (
-                  <pre>
-                    <span>
-                      <em>20</em>percent_off = _PERCENT_OFF.get(code)
-                    </span>
-                    <span>
-                      <em>21</em>if percent_off is None:
-                    </span>
-                    <span>
-                      <em>22</em>
-                      {'    msg = f"unknown coupon code: {code!r}"'}
-                    </span>
-                    <span className="raised">
-                      <em>23</em>
-                      {"    "}raise UnknownCouponError(msg)
-                    </span>
-                  </pre>
+                ) : (
+                  <span>
+                    {c.method} · L{c.line}
+                  </span>
                 )}
-                <div className="exception">
-                  <CircleAlert size={18} />
-                  {c.message}
-                </div>
               </div>
-              <p className="ws-note">
-                Sentry recorded exactly one controlled event for this issue. No
-                customer traffic or charges. Volume charts are omitted because
-                there is no traffic to plot.
-              </p>
-            </Card>
+              {c.id === "coupon" && (
+                <pre>
+                  <span>
+                    <em>20</em>percent_off = _PERCENT_OFF.get(code)
+                  </span>
+                  <span>
+                    <em>21</em>if percent_off is None:
+                  </span>
+                  <span>
+                    <em>22</em>
+                    {'    msg = f"unknown coupon code: {code!r}"'}
+                  </span>
+                  <span className="raised">
+                    <em>23</em>
+                    {"    "}raise UnknownCouponError(msg)
+                  </span>
+                </pre>
+              )}
+              <div className="exception">
+                <CircleAlert size={18} />
+                {c.message}
+              </div>
+            </div>
+            <p className="ws-note">
+              Sentry recorded exactly one controlled event for this issue. No
+              customer traffic.
+              {c.dateOnly ? " Only the event date is public." : ""}
+            </p>
+          </Card>
+          {c.source === "entire" ? (
             <Card
               id="ev-entire"
               source="Entire · checkpoint"
@@ -177,12 +551,12 @@ export default function DemoMode({ notify }: { notify: (s: string) => void }) {
                   target="_blank"
                   rel="noreferrer"
                 >
-                  <code>{c.commit.slice(0, 12)}</code>
+                  <code>{c.commit?.slice(0, 12)}</code>
                 </a>{" "}
                 matches all 40 characters of the Sentry release. A match alone
                 cannot prove the change caused the error.
               </p>
-              {c.files ? (
+              {c.files && (
                 <div className="ws-files">
                   {c.files.map((f) => (
                     <a
@@ -197,76 +571,111 @@ export default function DemoMode({ notify }: { notify: (s: string) => void }) {
                     </a>
                   ))}
                 </div>
-              ) : (
-                <p className="ws-note">
-                  Source file <code>{c.frame}</code> at the pinned commit.
-                </p>
               )}
             </Card>
-            {active === "coupon" && <DecisionReplay />}
-            <Card source="Sentry + Entire" title="Evidence timeline">
-              <EvidenceTimeline items={c.timeline} />
+          ) : (
+            <Card
+              id="ev-entire"
+              source="Source · no Entire checkpoint"
+              title="Reviewed Git extract"
+            >
+              <p>
+                Two reviewed lines of Blackbox&apos;s clock display, shown here
+                as <code>display.ts</code> L204–205. The server checks the
+                extract by hash and sends it only to GPT-6 Luna and the Daytona
+                sandbox. It is not published or exported.
+              </p>
+              <p className="ws-note">
+                No Entire checkpoint exists for this case, so no agent change is
+                attributed.
+              </p>
             </Card>
-          </div>
-          <div className="ws-col">
-            <SandboxCard
-              run={sandbox.run}
-              pending={sandbox.pending}
-              failure={sandbox.failure}
-              replay={sandbox.replay}
-              shared
-              target={{
-                repo: demoRepo,
-                frame: c.frame,
-                line: c.line,
-                href: sourceUrl(c) + "#L" + c.line,
-              }}
-              intro={
+          )}
+          {c.id === "coupon" && <DecisionReplay />}
+        </div>
+        <div className="ws-col">
+          <SandboxCard
+            run={sandbox.run}
+            pending={sandbox.pending}
+            failure={sandbox.failure}
+            shared
+            target={{
+              repo: ts ? "Blackbox" : demoRepo,
+              frame: c.frame,
+              line: c.line,
+              href: link && link + "#L" + c.line,
+            }}
+            intro={
+              ts ? (
+                <>
+                  GPT-6 Luna proposes a display guard for <code>clock</code>{" "}
+                  from the known inputs. Daytona runs the original and candidate
+                  in Node.js with source maps, then through a Next.js route
+                  handler, where the incident turns from HTTP 500 into 200.
+                  Nothing is deployed.
+                </>
+              ) : (
                 <>
                   GPT-6 Luna reads the Sentry frame and Entire checkpoint{" "}
                   <code>{c.checkpoint}</code>, then proposes inputs and a
                   validation rule for <code>{c.method}</code>. Daytona runs the
                   original and candidate in an offline Python sandbox. Nothing
-                  is deployed. You can also say “Reproduce the incident and
-                  verify the fix” in the on-call panel.
+                  is deployed.
                 </>
-              }
-              note="Results are shared for 10 minutes per incident. Only public test evidence is used."
-            />
-            <Card
-              id="ev-inputs"
-              source={active === "coupon" ? "Recorded inputs · $12.00 order" : "Incident input"}
-              title={active === "coupon" ? "Coupon comparison" : "Billing period"}
-            >
-              <table className="ws-inputs">
-                <tbody>
-                  {inputs.map((row) => (
-                    <tr key={row.label} className={row.incident ? "incident" : ""}>
-                      <th scope="row">
-                        {active === "coupon" ? (
-                          <code>{row.label}</code>
-                        ) : (
-                          Object.entries(row.args).map(([k, v]) => (
-                            <div key={k}>
-                              <code>{k}</code> {String(v)}
-                            </div>
-                          ))
-                        )}
-                      </th>
-                      <td>{row.outcome}</td>
-                    </tr>
-                  ))}
-                </tbody>
-              </table>
-              <p className="ws-note">
-                {active === "coupon"
-                  ? "Only the invalid code reached Sentry. The other two are local comparison runs at the same revision."
+              )
+            }
+            note="Results are shared for 10 minutes per incident. Only public test evidence is shown."
+          />
+          <Card
+            id="ev-inputs"
+            source={
+              c.id === "coupon"
+                ? "Recorded inputs · $12.00 order"
+                : c.id === "clock"
+                  ? "Known inputs"
+                  : "Incident input"
+            }
+            title={
+              c.id === "coupon"
+                ? "Coupon comparison"
+                : c.id === "clock"
+                  ? "Timestamps"
+                  : "Billing period"
+            }
+          >
+            <table className="ws-inputs">
+              <tbody>
+                {inputs.map((row) => (
+                  <tr
+                    key={row.label}
+                    className={row.incident ? "incident" : ""}
+                  >
+                    <th scope="row">
+                      {c.id === "coupon" ? (
+                        <code>{row.label}</code>
+                      ) : (
+                        Object.entries(row.args).map(([k, v]) => (
+                          <div key={k}>
+                            <code>{k}</code> {JSON.stringify(v)}
+                          </div>
+                        ))
+                      )}
+                    </th>
+                    <td>{row.outcome}</td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+            <p className="ws-note">
+              {c.id === "coupon"
+                ? "Only the invalid code reached Sentry. The other two are local comparison runs at the same revision."
+                : c.id === "clock"
+                  ? "The first input is past the largest valid Date. The candidate must render — for it and leave both controls unchanged."
                   : "Identical start and end dates. Negative amounts would represent credits. No real payment took place."}
-              </p>
-            </Card>
-          </div>
+            </p>
+          </Card>
         </div>
       </div>
-    </>
+    </div>
   );
 }

@@ -10,6 +10,7 @@ import {
   TriangleAlert,
 } from "lucide-react";
 import type { Receipt } from "@/lib/replayTarget";
+import { clock } from "@/lib/incident";
 import { Verification } from "./Verification";
 import styles from "@/app/demo/daytona.module.css";
 
@@ -43,10 +44,7 @@ export const utcDate = (time: string) =>
     : "Unknown date";
 export const utcStamp = (time: string) =>
   Number.isFinite(Date.parse(time))
-    ? utcDate(time) +
-      " · " +
-      new Date(time).toISOString().slice(11, 19) +
-      " UTC"
+    ? utcDate(time) + " · " + clock(time) + " UTC"
     : "Unknown time";
 
 export function CaseHeader({

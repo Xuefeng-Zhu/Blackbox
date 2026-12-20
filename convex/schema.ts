@@ -56,12 +56,26 @@ export const receipt = v.object({
     }),
   ),
 });
+export const status = v.union(
+  v.literal("open"),
+  v.literal("investigating"),
+  v.literal("mitigated"),
+  v.literal("resolved"),
+);
+export const change = v.object({
+  at: v.number(),
+  by: v.id("members"),
+  kind: v.union(v.literal("owner"), v.literal("status")),
+  from: v.optional(v.string()),
+  to: v.optional(v.string()),
+});
 export default defineSchema({
   sandboxRuns: defineTable({
     starts: v.array(v.number()),
     retryAt: v.number(),
     last: v.optional(receipt),
     period: v.optional(receipt),
+    clock: v.optional(receipt),
     team: v.optional(receipt),
     teamOrg: v.optional(v.string()),
   }),
@@ -83,7 +97,32 @@ export default defineSchema({
     "by_room",
     ["room"],
   ),
-  cases: defineTable({ org: v.string(), data: incident }).index("by_org", [
-    "org",
-  ]),
+  // Older rows hold only org and data. Triage fields default to open,
+  // unassigned and version 0 when read.
+  cases: defineTable({
+    org: v.string(),
+    data: incident,
+    status: v.optional(status),
+    owner: v.optional(v.id("members")),
+    version: v.optional(v.number()),
+    updatedAt: v.optional(v.number()),
+    history: v.optional(v.array(change)),
+  })
+    .index("by_org", ["org"])
+    .index("by_org_issue", ["org", "data.id"]),
+  // Signed-in teammates, registered from verified WorkOS identities only.
+  members: defineTable({
+    org: v.string(),
+    subject: v.string(),
+    name: v.string(),
+    seenAt: v.number(),
+  })
+    .index("by_org", ["org"])
+    .index("by_org_subject", ["org", "subject"]),
+  // Daytona receipts per organization and incident target key.
+  teamRuns: defineTable({
+    org: v.string(),
+    key: v.string(),
+    result: receipt,
+  }).index("by_org_key", ["org", "key"]),
 });

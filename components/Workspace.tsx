@@ -1,27 +1,83 @@
 "use client";
-import { useRef, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import Link from "next/link";
 import { useQuery } from "convex/react";
-import { Check, LogIn, LogOut, Play, Settings2, X } from "lucide-react";
+import {
+  Check,
+  ChevronDown,
+  Link2,
+  LogIn,
+  LogOut,
+  Play,
+  X,
+} from "lucide-react";
 import { api } from "@/convex/_generated/api";
+import { caseIds, demoCases, readCase, type CaseId } from "@/lib/demoCases";
 import DemoMode from "./DemoMode";
 import TeamMode from "./TeamMode";
 
 type Account = { signedIn: boolean; toggle: () => void };
-// One workspace at /. Anonymous visitors get Demo Mode with the two public
+// One workspace at /. Anonymous visitors get Demo Mode with the three public
 // incidents. A WorkOS session switches to Team Mode, which never renders demo
 // cases. The parent keys this component by account, so state never carries over.
 export default function Workspace({ account }: { account?: Account }) {
   const settings = useQuery(api.incidents.settings);
   const team = !!account?.signedIn;
   const dialog = useRef<HTMLDialogElement>(null);
+  const navRef = useRef<HTMLElement>(null);
+  const [menu, setMenu] = useState(false);
+  const [current, setCurrent] = useState<CaseId>("coupon");
   const [notice, setNotice] = useState("");
   const canSignIn = !!account && !!settings?.workos;
+  useEffect(() => {
+    const sync = () => setCurrent(readCase(location.hash));
+    const frame = requestAnimationFrame(sync);
+    window.addEventListener("hashchange", sync);
+    return () => {
+      cancelAnimationFrame(frame);
+      window.removeEventListener("hashchange", sync);
+    };
+  }, []);
+  useEffect(() => {
+    if (!menu) return;
+    const close = (e: Event) => {
+      if (
+        e instanceof KeyboardEvent
+          ? e.key === "Escape"
+          : !navRef.current?.contains(e.target as Node)
+      )
+        setMenu(false);
+    };
+    document.addEventListener("pointerdown", close);
+    document.addEventListener("keydown", close);
+    return () => {
+      document.removeEventListener("pointerdown", close);
+      document.removeEventListener("keydown", close);
+    };
+  }, [menu]);
+  function choose(id: CaseId) {
+    history.replaceState(null, "", "#case=" + id);
+    window.dispatchEvent(new HashChangeEvent("hashchange"));
+    setMenu(false);
+    window.scrollTo(0, 0);
+  }
+  function share() {
+    const link = new URL(demoCases[current].share, location.origin).href;
+    setMenu(false);
+    navigator.clipboard
+      .writeText(link)
+      .then(() => setNotice("Share link copied: " + link))
+      .catch(() => setNotice("Copy this share link: " + link));
+  }
   const statuses: [string, string][] = [
     ["Convex", settings ? "Connected" : "Connecting"],
     [
       "WorkOS",
-      canSignIn ? (team ? "Signed in · Team Mode" : "Configured") : "Setup required",
+      canSignIn
+        ? team
+          ? "Signed in · Team Mode"
+          : "Configured"
+        : "Setup required",
     ],
     ["OpenAI · GPT-6 Luna", settings?.openai ? "Configured" : "Setup required"],
     ["Sentry", settings?.sentry ? "Configured" : "Setup required"],
@@ -32,7 +88,7 @@ export default function Workspace({ account }: { account?: Account }) {
   return (
     <div className="ws">
       <header>
-        <nav>
+        <nav ref={navRef}>
           <Link href="/" className="brand" prefetch={false}>
             <svg viewBox="0 0 36 38" width="34" height="36" aria-hidden>
               <path
@@ -43,28 +99,90 @@ export default function Workspace({ account }: { account?: Account }) {
             </svg>
             BLACKBOX
           </Link>
-          <span className={"ws-mode " + (team ? "team" : "demo")}>
-            {team ? "Team Mode" : "Demo Mode"}
-          </span>
-          <Link className="public-replay" href="/demo" prefetch={false}>
-            <Play size={14} fill="currentColor" />
-            Guided demo
-          </Link>
           <button
-            className="btn ws-settings"
-            onClick={() => dialog.current?.showModal()}
+            className="nav active"
+            aria-haspopup="menu"
+            aria-expanded={menu}
+            onClick={() => setMenu(!menu)}
           >
-            <Settings2 />
-            <span>Integrations</span>
+            Incidents
           </button>
-          {canSignIn && (
-            <button
-              className={"btn ws-account" + (team ? "" : " primary")}
-              onClick={account.toggle}
-            >
-              {team ? <LogOut /> : <LogIn />}
-              <span>{team ? "Sign out" : "Team sign in"}</span>
-            </button>
+          <button className="nav" onClick={() => dialog.current?.showModal()}>
+            Integrations
+          </button>
+          <button
+            className="btn workspace"
+            aria-haspopup="menu"
+            aria-expanded={menu}
+            onClick={() => setMenu(!menu)}
+          >
+            {team ? "Team" : "Demo"} workspace <ChevronDown size={16} />
+          </button>
+          <button
+            className="avatar"
+            aria-label="Workspace menu"
+            onClick={() => setMenu(!menu)}
+          >
+            {team ? "T" : "D"}
+          </button>
+          {menu && (
+            <div className="ws-menu" role="menu">
+              {team ? (
+                <>
+                  <small>Team workspace · isolated</small>
+                  <p>
+                    Only your organization&apos;s imported incident is shown.
+                  </p>
+                </>
+              ) : (
+                <>
+                  <small>Demo incidents</small>
+                  {caseIds.map((id) => (
+                    <button
+                      key={id}
+                      role="menuitemradio"
+                      aria-checked={id === current}
+                      onClick={() => choose(id)}
+                    >
+                      <span>
+                        <b>{demoCases[id].title}</b>
+                        <em>
+                          {demoCases[id].issue} · {demoCases[id].error} ·{" "}
+                          {demoCases[id].language}
+                        </em>
+                      </span>
+                      {id === current && <Check size={16} />}
+                    </button>
+                  ))}
+                  <hr />
+                  <button role="menuitem" onClick={share}>
+                    <Link2 size={16} /> Copy link to this case
+                  </button>
+                  <Link
+                    role="menuitem"
+                    href={demoCases[current].guide ?? "/demo"}
+                    prefetch={false}
+                  >
+                    <Play size={15} /> Guided walkthrough
+                  </Link>
+                </>
+              )}
+              {canSignIn && (
+                <>
+                  <hr />
+                  <button
+                    role="menuitem"
+                    onClick={() => {
+                      setMenu(false);
+                      account.toggle();
+                    }}
+                  >
+                    {team ? <LogOut size={16} /> : <LogIn size={16} />}
+                    {team ? "Sign out" : "Team sign in with WorkOS"}
+                  </button>
+                </>
+              )}
+            </div>
           )}
         </nav>
       </header>
@@ -80,7 +198,7 @@ export default function Workspace({ account }: { account?: Account }) {
         {team ? (
           <TeamMode settings={settings} signOut={account!.toggle} />
         ) : (
-          <DemoMode notify={setNotice} />
+          <DemoMode openCases={() => setMenu(true)} />
         )}
       </main>
       <dialog ref={dialog}>
@@ -97,7 +215,7 @@ export default function Workspace({ account }: { account?: Account }) {
         <p>
           {team
             ? "Team Mode reads only your organization's imported incident. Admins import from Sentry, attach Entire metadata and start Daytona runs."
-            : "Demo Mode uses two reviewed Sentry test events with public Entire checkpoints. No credentials are needed."}
+            : "Demo Mode uses three controlled test events. Two link public Entire checkpoints. BB-CLOCK uses a reviewed Git extract kept on the server. No credentials are needed."}
         </p>
         {statuses.map(([name, status]) => (
           <div className="integration" key={name}>

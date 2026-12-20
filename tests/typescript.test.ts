@@ -241,8 +241,8 @@ test("browser WAV wrapper produces a 16 kHz mono PCM container", () => {
   expect(view.getInt16(44 + 4, true)).toBe(300);
 });
 
-test("Demo Mode has exactly the two public cases with scoped exports", () => {
-  expect(caseIds).toEqual(["coupon", "period"]);
+test("Demo Mode has exactly the three public cases with scoped exports", () => {
+  expect(caseIds).toEqual(["coupon", "period", "clock"]);
   const turns = [
     {
       question: "What failed?",
@@ -263,10 +263,34 @@ test("Demo Mode has exactly the two public cases with scoped exports", () => {
   expect(period).toContain(demoCases.period.checkpoint);
   expect(period).not.toContain(demoCases.coupon.issue);
   expect(period).not.toContain("What failed?");
-  for (const c of Object.values(demoCases)) {
-    expect(c.matched).toBe(true);
-    expect(c.share.startsWith("/demo")).toBe(true);
-  }
+  expect(demoCases.coupon.matched && demoCases.period.matched).toBe(true);
+  // Homepage share links; the legacy guided pages remain separate.
+  expect([demoCases.coupon.share, demoCases.period.share]).toEqual([
+    "/#case=coupon",
+    "/#case=period",
+  ]);
+  expect([
+    demoCases.coupon.guide,
+    demoCases.period.guide,
+    demoCases.clock.guide,
+  ]).toEqual(["/demo", "/demo/period", undefined]);
+  // BB-CLOCK: synthetic aliases, date only, no Entire, no public links.
+  const c = demoCases.clock;
+  expect([c.share, c.source, c.matched, c.time]).toEqual([
+    "/#case=clock",
+    "extract",
+    false,
+    "2026-12-20",
+  ]);
+  expect([c.checkpoint, c.commit, c.release]).toEqual([
+    undefined,
+    undefined,
+    undefined,
+  ]);
+  const clockExport = caseReport(c, "", []);
+  expect(clockExport).toContain("No Entire checkpoint");
+  expect(clockExport).not.toMatch(/https?:|coupon|orbit|python/i);
+  expect(JSON.stringify(c)).not.toMatch(/https?:|coupon|orbit|lib\/incident/i);
   expect(JSON.stringify(demoCases)).not.toMatch(/BLACKBOX-3|lib\/incident\.ts/);
 });
 

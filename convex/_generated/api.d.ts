@@ -19,6 +19,7 @@ import type * as investigate from "../investigate.js";
 import type * as permissions from "../permissions.js";
 import type * as phone from "../phone.js";
 import type * as replays from "../replays.js";
+import type * as teamCases from "../teamCases.js";
 import type * as voice from "../voice.js";
 
 import type {
@@ -39,6 +40,7 @@ declare const fullApi: ApiFromModules<{
   permissions: typeof permissions;
   phone: typeof phone;
   replays: typeof replays;
+  teamCases: typeof teamCases;
   voice: typeof voice;
 }>;
 

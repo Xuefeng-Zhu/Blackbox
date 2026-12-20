@@ -13,7 +13,9 @@ import styles from "./daytona.module.css";
 const url = process.env.NEXT_PUBLIC_CONVEX_URL;
 type Result = FunctionReturnType<typeof api.daytona.replay>;
 
-export function useDaytona(active: boolean, period = false) {
+// period "clock" selects the pinned BB-CLOCK case by a fixed flag only.
+export function useDaytona(active: boolean, period: boolean | "clock" = false) {
+  const args = period === "clock" ? { clock: true } : { period };
   const [run, setRun] = useState<Result>();
   const [pending, setPending] = useState(false);
   const [failure, setFailure] = useState("");
@@ -21,7 +23,7 @@ export function useDaytona(active: boolean, period = false) {
     if (!active || !url || pending || run) return;
     let current = true;
     new ConvexHttpClient(url, { logger: false })
-      .query(api.replays.latest, { period })
+      .query(api.replays.latest, args)
       .then((result) => {
         if (current && result) setRun({ result, cached: true });
       })
@@ -29,6 +31,8 @@ export function useDaytona(active: boolean, period = false) {
     return () => {
       current = false;
     };
+    // args is derived from period.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [active, pending, run, period]);
 
   async function replay() {
@@ -39,7 +43,7 @@ export function useDaytona(active: boolean, period = false) {
       if (!url) throw Error();
       const response = await new ConvexHttpClient(url, {
         logger: false,
-      }).action(api.daytona.replay, { period });
+      }).action(api.daytona.replay, args);
       setRun(response);
       return response;
     } catch (e) {

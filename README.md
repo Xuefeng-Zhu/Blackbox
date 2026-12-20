@@ -2,9 +2,17 @@
 
 Investigate a production error alongside the AI-assisted change that may have caused it. Blackbox separates release evidence from the results of a controlled test.
 
-[Open the workspace](https://blackbox-buildbreak.vercel.app/) to start in **Demo Mode** without signing in. Switch between **Coupon lookup** and [Subscription period](https://blackbox-buildbreak.vercel.app/#case=period). Each has its own evidence, questions and sandbox results. **Generate and test** runs Daytona. **Export Markdown** includes the selected investigation and its live questions, so review the file before sharing.
+[Open the workspace](https://blackbox-buildbreak.vercel.app/) to start in **Demo Mode** without signing in. Select **Incidents** to switch cases. Each chart shows the one controlled Sentry event captured for that case. The timeline shows the available evidence and any verified run.
 
-**Team sign in** opens **Team Mode** for the configured WorkOS organization. The workspace displays the team's current incident or an empty state until an admin imports one. Signing out returns to Demo Mode.
+| Incident | Evidence | What the sandbox checks |
+| --- | --- | --- |
+| [Unknown coupon](https://blackbox-buildbreak.vercel.app/#case=coupon) | Sentry and an Entire checkpoint | Reject an unknown code and preserve the two known discounts |
+| [Subscription period](https://blackbox-buildbreak.vercel.app/#case=period) | Sentry and an Entire checkpoint | Handle an invalid date range and preserve valid billing results |
+| [Blackbox clock](https://blackbox-buildbreak.vercel.app/#case=clock) | Sentry and a reviewed Git extract | Render an em dash for an invalid timestamp in Node.js and a temporary Next.js route |
+
+Use **Replay incident** to step through the timeline. **Generate and test** verifies a candidate in Daytona or reuses a verified result from the last 10 minutes. To try this by voice, choose **Try on-call → Answer** and play the English or Mandarin sample. Ask a follow-up in the investigation panel. **Export** downloads Markdown for the selected incident, including live questions. Review it before sharing.
+
+**Team sign in** opens a shared incident queue for the configured WorkOS organization. An admin can import Sentry issues. Members can claim incidents, hand them off and update their status. Signing out returns to Demo Mode.
 
 ## Guided demo
 
@@ -26,9 +34,9 @@ The replay uses reviewed test fields in `lib/publicRun.ts` and a PCM copy of the
 
 Vercel builds the frontend from `main`. Only the production build for this project's verified Vercel domain gets the public browser settings in `next.config.ts`. The team workspace uses WorkOS PKCE and a same-origin Next.js route. Secure, HttpOnly session cookies keep the refresh token out of JavaScript. Convex validates the access token and checks team roles. Use only test data with this staging organization.
 
-For sandbox replay, configure `DAYTONA_API_KEY` only on Convex using a dedicated Daytona project with `read:sandboxes`, `write:sandboxes` and `delete:sandboxes`. Remove the key to disable launches. The sandbox receives a single public module and generated harness. It receives no provider credentials, audio, raw telemetry or visitor-selected code. Blackbox deletes it after execution and sets a 120-second deletion fallback. Each deployment shares successful results for 10 minutes, serializes launches and limits attempts to 24 per rolling day and 300 per rolling 30 days. The latest verified result remains available with its timestamp for viewing, export and Luna citations.
+For sandbox replay, configure `DAYTONA_API_KEY` only on Convex using a dedicated Daytona project with `read:sandboxes`, `write:sandboxes` and `delete:sandboxes`. Remove the key to disable launches. The sandbox receives one reviewed module or the approved two-line clock extract and a generated test harness. It receives no provider credentials, audio, raw telemetry or visitor-selected code. Blackbox deletes it after execution and sets a 120-second deletion fallback. Each deployment shares successful results for 10 minutes, serializes launches and limits attempts to 24 per rolling day and 300 per rolling 30 days. The latest verified result remains available with its timestamp for viewing, export and Luna citations.
 
-To enable live questions on `/demo`, set `PUBLIC_DEMO_QA=enabled` and `OPENAI_API_KEY` on the Convex deployment. Remove the flag to disable public inference while keeping recorded answers available. The action sends the reviewed evidence, the question (up to 500 characters) and the previous question to OpenAI with `store: false`. Avoid entering private details. The page keeps up to eight exchanges in memory until cleared or reloaded.
+To enable live questions in Demo Mode and the guided demos, set `PUBLIC_DEMO_QA=enabled` and `OPENAI_API_KEY` on the Convex deployment. Remove the flag to disable public inference while keeping recorded answers available. The action sends the reviewed evidence, the question (up to 500 characters) and the previous question to OpenAI with `store: false`. Avoid entering private details. The page keeps up to eight exchanges in memory until cleared or reloaded.
 
 Convex counts attempts, including provider failures. The rolling limits are 5 per minute per tab ID and 12 per minute, 120 per day and 1,000 per 30 days across the deployment. The quota table contains timestamps and recent random tab IDs. Set provider spending limits separately.
 
@@ -52,7 +60,7 @@ Build the test image once in the Daytona project used by Convex with `daytona im
 
 Use a source-mapped Sentry frame in a `.ts` or `.tsx` module with a named export. The runner accepts positional scalar arguments and scalar success results. It transpiles the module with source maps and checks the original exception, function and line in Node. It then runs the same six calls over HTTP through a temporary Next.js App Router endpoint bound to loopback. A mismatch fails verification. The sandbox does not install project dependencies, render React components, access team secrets or start the original application.
 
-For a controlled Blackbox self-test, we pinned lines 204–205 of `lib/incident.ts` at `815d167` with SHA-256 `a59f75aa220616672b18e8c7560fe7775b5b87906282a89944a13fb33df59efa`. A timestamp of 9,000,000,000,000,000 milliseconds triggered `RangeError` at line 205. The candidate displayed `—`. Both versions returned `00:00:00` and `14:32:11` for the two controls. This private test used a reviewed Git extract because the commit had no Entire checkpoint. It is separate from the two public examples.
+The public Blackbox clock case uses a reviewed, digest-checked two-line Git extract. There was no Entire checkpoint for that revision. The server supplies the extract and three fixed inputs to GPT-6 Luna and Daytona. Visitors see the alias `display.ts`, the generated guard, test and outcomes. The timestamp 9,000,000,000,000,000 milliseconds triggered `RangeError` at line 205. The candidate displayed `—` and changed the test route response from HTTP 500 to 200. Both versions returned `00:00:00` and `14:32:11` for the two controls. Use **Generate and test** to repeat the comparison. The original module stays private.
 
 ### Optional real phone calls
 
@@ -78,11 +86,17 @@ CONVEX_AGENT_MODE=anonymous npm run dev
 
 The first run downloads the Convex local backend, writes local configuration to the ignored .env.local file and starts Next.js on [127.0.0.1:3000](http://127.0.0.1:3000). Use a fresh checkout without a previously configured Convex deployment for local-only development. Keep the process running while testing.
 
-Open the homepage and switch between the two incident tabs. The evidence comes from reviewed fixtures. Live questions, voice and sandbox verification require their respective Convex settings. Use **Export Markdown** to save the current case.
+Open the homepage and select **Incidents**. Live questions, voice and sandbox verification require their respective Convex settings. Use **Export** to save the current case.
 
 ## Optional team workspace
 
-The demo runs without accounts. Team mode keeps one current issue snapshot for one configured WorkOS organization. Importing another issue replaces it. Only an organization admin can sync an issue or attach a checkpoint. Members can inspect the shared snapshot and use voice input.
+Each imported Sentry issue has a separate record in Convex. The queue is restricted to one configured WorkOS organization. Guest investigations and team records are separate.
+
+1. As an admin, open **Imports and on-call**, enter the numeric Sentry issue ID and choose **Sync issue**. Repeat for another issue. Syncing an existing issue refreshes its evidence and preserves ownership and status. An attached Entire checkpoint is retained only while the release SHA matches.
+2. Select an incident and choose **Assign to me**, **Unassign** or **Reassign**. The picker lists teammates who have opened this workspace. It uses a teammate alias when the identity lacks a suitable display name.
+3. Set **Open**, **Investigating**, **Mitigated** or **Resolved**. The active queue excludes resolved incidents. Select **Resolved** in the status filter to review or reopen them. These are Blackbox workflow changes. They do not change the Sentry issue or deploy a fix.
+4. Search by issue ID, title, environment, error or owner. Filter by **Mine** or **Unassigned**. Other clients receive updates through Convex. If another member updates the same incident first, review the latest state before retrying.
+5. Open **History** to review the last 12 changes to ownership and status. Blackbox retains up to 50 changes per incident. Verify the selected incident's evidence and latest matching Daytona result before exporting a handoff.
 
 ### Local setup and live test
 

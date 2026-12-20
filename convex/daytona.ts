@@ -15,6 +15,7 @@ import {
 } from "../lib/typescriptReplay";
 import { controls, model } from "../lib/publicRun";
 import {
+  clockKey,
   publicTarget,
   targetKey,
   targetFor,
@@ -95,18 +96,61 @@ async function sources(t: Target) {
   return { source, digest, files, tests: tests.slice(0, 6000) };
 }
 
+// BB-CLOCK: reviewed two-line Git extract (lines 204-205) of Blackbox's own
+// clock formatter. Server-only. Sent only to GPT-6 Luna and the Daytona
+// sandbox after the hash check, never returned, stored or exported. Public
+// provenance uses the safe aliases below.
+const clockSource =
+  "export const clock = (time: string | number) =>\n  new Date(time).toISOString().slice(11, 19);\n";
+const clockDigest =
+  "a59f75aa220616672b18e8c7560fe7775b5b87906282a89944a13fb33df59efa";
+const clockOffset = 203;
+const clockOutputs = ["00:00:00", "14:32:11"];
+export const clockTarget: Target = {
+  repo: "Blackbox",
+  issue: "BB-CLOCK",
+  time: "2026-12-20",
+  commit: "reviewed-git-extract",
+  checkpoint: "",
+  error: "RangeError",
+  frame: "display.ts",
+  line: 205,
+  method: "clock",
+  digest: clockDigest,
+  inputs: [
+    { arg0: 9000000000000000 },
+    { arg0: 0 },
+    { arg0: "2026-12-20T14:32:11Z" },
+  ],
+};
+function pinnedClock(t: Target) {
+  const digest = createHash("sha256").update(clockSource).digest("hex");
+  if (
+    t !== clockTarget ||
+    Buffer.byteLength(clockSource) !== 94 ||
+    digest !== clockDigest ||
+    t.digest !== clockDigest
+  )
+    throw Error();
+  return { source: clockSource, digest, files: [t.frame], tests: "" };
+}
 export async function runReplay(
   ctx: ActionCtx,
   t: Target,
   org?: string,
   period = false,
+  clock = false,
 ): Promise<ResponseData> {
+  if (clock && (org || period || t !== clockTarget))
+    throw new ConvexError("Choose one public case.");
   const apiKey = process.env.DAYTONA_API_KEY;
   if (!apiKey)
     throw new ConvexError(
       "Daytona is offline. The recorded results are still available.",
     );
-  const scope = { key: targetKey(t), org, period };
+  const scope = clock
+    ? { key: clockKey, clock: true }
+    : { key: targetKey(t), org, period };
   const slot = await ctx.runMutation(internal.replays.reserve, scope);
   if (slot.status === "cached") return { result: slot.last, cached: true };
   if (slot.status === "busy")
@@ -121,7 +165,11 @@ export async function runReplay(
   let stage = "verify the commit, checkpoint and source";
   try {
     const ts = /\.tsx?$/.test(t.frame);
-    const { source, digest, files, tests } = await sources(t);
+    // The pinned case never fetches third-party source.
+    const { source, digest, files, tests } = clock
+      ? pinnedClock(t)
+      : await sources(t);
+    const offset = clock ? clockOffset : 0;
     stage = "generate a valid regression test and input check";
     if (!process.env.OPENAI_API_KEY) throw Error();
     const client = new OpenAI({
@@ -147,12 +195,15 @@ export async function runReplay(
           .split("\n")
           .map(
             (line, i) =>
-              (i + 1 === t.line ? "TARGET " : "") + (i + 1) + " | " + line,
+              (i + 1 + offset === t.line ? "TARGET " : "") +
+              (i + 1 + offset) +
+              " | " +
+              line,
           )
           .join("\n"),
         targetBranch: source
           .split("\n")
-          .slice(Math.max(0, t.line - 5), t.line)
+          .slice(Math.max(0, t.line - offset - 5), t.line - offset)
           .join("\n"),
         tests,
         knownInputs: t.inputs ?? [],
@@ -163,9 +214,12 @@ export async function runReplay(
       ts ? withKnownCases(response.output_text, t) : response.output_text,
       t,
     );
+    // The clock case accepts only the display guard on its single argument.
+    if (clock && plan.guard !== "invalidDateDisplay:0") throw Error();
     const program = ts
-      ? buildTypeScriptProgram(source, t, plan)
+      ? buildTypeScriptProgram(source, t, plan, offset)
       : { ...buildProgram(source, t, plan), outcome: plan.message };
+    if (clock && program.outcome !== "—") throw Error();
     stage =
       "reproduce the exception and verify the proposed guard in isolation";
     const daytona = new Daytona({ apiKey });
@@ -230,15 +284,19 @@ export async function runReplay(
           typeof pair[0] === "number" ||
           typeof pair[0] === "boolean"
         ) ||
-        (coupon && pair[0] !== controls[i].cents)
+        (coupon && pair[0] !== controls[i].cents) ||
+        (clock && pair[0] !== clockOutputs[i - 1])
       )
         throw Error();
       const amount = coupon
         ? "$" + (Number(pair[0]) / 100).toFixed(2)
-        : JSON.stringify(pair[0]).slice(0, 150);
+        : clock
+          ? String(pair[0])
+          : JSON.stringify(pair[0]).slice(0, 150);
       return { code, original: amount, candidate: amount };
     });
     const finishedAt = Date.now();
+    // Public clock receipts carry placeholder provenance, never a digest.
     const result = {
       commit: t.commit,
       finishedAt,
@@ -252,7 +310,7 @@ export async function runReplay(
         method: t.method,
         frame: t.frame,
         line: t.line,
-        digest,
+        digest: clock ? "" : digest,
         observed: !!t.inputs,
         model: response.model,
         candidate: program.candidate,
@@ -276,11 +334,17 @@ export async function runReplay(
 export const replay = action({
   args: {
     period: v.optional(v.boolean()),
+    // Guest-only fixed selection of the pinned BB-CLOCK case. Clients never
+    // supply its source, arguments or provenance.
+    clock: v.optional(v.boolean()),
     team: v.optional(
       v.object({ issue: v.string(), time: v.string(), checkpoint: v.string() }),
     ),
   },
-  handler: async (ctx, { period, team }): Promise<ResponseData> => {
+  handler: async (ctx, { period, clock, team }): Promise<ResponseData> => {
+    if (clock !== undefined && (!clock || period !== undefined || team))
+      throw new ConvexError("Choose one public case.");
+    if (clock) return runReplay(ctx, clockTarget, undefined, false, true);
     if (!team)
       return runReplay(
         ctx,
@@ -289,7 +353,8 @@ export const replay = action({
         period,
       );
     const org = await requireTeam(ctx, true);
-    const data = (await ctx.runQuery(api.incidents.team, {}))?.data;
+    const data = (await ctx.runQuery(api.incidents.team, { issue: team.issue }))
+      ?.data;
     if (
       !data ||
       data.id !== team.issue ||

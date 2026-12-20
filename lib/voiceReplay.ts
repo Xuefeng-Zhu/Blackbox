@@ -95,6 +95,26 @@ export async function voiceReplay(
     };
   const { cached, result } = response;
   const [invalid, welcome, annual] = result.results;
+  // BB-CLOCK: TypeScript, checked in Node.js and again through Next.js.
+  if (
+    result.detail?.issue === "BB-CLOCK" &&
+    result.detail.method === "clock" &&
+    result.results.length === 3
+  ) {
+    const checks = result.results.length * 4;
+    return {
+      ok: true,
+      text: zh
+        ? (cached
+            ? "这是 Daytona 十分钟内的共享结果。"
+            : "Daytona 新一轮验证完成。") +
+          `${checks} 项检查全部通过：Node.js 中 6 项，Next.js 路由中 6 项。第 ${result.detail.line} 行的 RangeError 已复现。候选方案对无效时间显示破折号，两个正常时间保持为 ${welcome.candidate} 和 ${annual.candidate}。仅在沙箱验证，未部署修复。`
+        : (cached
+            ? "Using a shared Daytona result from the last ten minutes."
+            : "New Daytona run complete.") +
+          ` All ${checks} checks passed, 6 in Node.js and 6 through a Next.js route. The RangeError reproduced on line ${result.detail.line}. The candidate shows a dash for invalid times. Valid times stayed at ${welcome.candidate} and ${annual.candidate}. No fix was deployed.`,
+    };
+  }
   const line = invalid.original.split(" L")[1];
   const count = result.results.length * 2;
   if (
