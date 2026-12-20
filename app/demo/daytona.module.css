@@ -107,3 +107,37 @@
     content: "Candidate";
   }
 }
+.code {
+  margin-top: 10px;
+  border-top: 1px solid var(--line);
+  padding: 10px 0 0;
+}
+.code summary {
+  font-size: 14px;
+  cursor: pointer;
+  font-weight: 600;
+}
+.code pre {
+  padding: 14px;
+  font:
+    12px/1.7 var(--mono),
+    monospace;
+  background: #191a1e;
+  border-radius: 8px;
+  color: #fff;
+  margin: 10px 0;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+.card {
+  min-width: 0;
+  background: white;
+  overflow-wrap: anywhere;
+}
+.card p {
+  font-size: 14px;
+  line-height: 1.6;
+}
+.card button {
+  cursor: pointer;
+}

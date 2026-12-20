@@ -96,7 +96,46 @@ export type Incident = {
   counts: number[];
   times: number[];
   evidence?: Evidence;
+  fault?: { type: string; path: string; method: string; line: number };
 };
+// Retain a single in-app location. Never retain stack locals, absolute paths,
+// raw request fields, breadcrumbs or exception payloads.
+function failureFrame(entries: unknown) {
+  if (!Array.isArray(entries)) return;
+  const values = entries.find((e) => e?.type === "exception")?.data?.values;
+  if (!Array.isArray(values)) return;
+  const exception = values.at(-1);
+  const type = exception?.type;
+  const frames = exception?.stacktrace?.frames;
+  if (
+    typeof type !== "string" ||
+    !/^[A-Za-z][A-Za-z0-9_]{0,79}$/.test(type) ||
+    !Array.isArray(frames)
+  )
+    return;
+  const frame = frames.at(-1);
+  if (
+    !frame ||
+    frame.inApp === false ||
+    typeof frame.filename !== "string" ||
+    typeof frame.function !== "string"
+  )
+    return;
+  const path = frame.filename
+    .replaceAll("\\", "/")
+    .replace(/^.*\/(?:site-packages|src)\//, "")
+    .replace(/^(?:[A-Z]:)?\/.*\//i, "");
+  const line = frame.lineNo;
+  if (
+    !/^(?:[a-z0-9_-]+\/)*[a-z0-9_-]+\.py$/i.test(path) ||
+    path.length > 240 ||
+    !/^[a-zA-Z][a-zA-Z0-9_]{0,79}$/.test(frame.function) ||
+    !Number.isSafeInteger(line) ||
+    line < 1
+  )
+    return;
+  return { type, path, method: frame.function as string, line: line as number };
+}
 export function normalize(
   issue: Record<string, unknown>,
   event: Record<string, unknown>,
@@ -128,6 +167,7 @@ export function normalize(
   )
     throw Error("Invalid event date");
   return {
+    fault: failureFrame(event.entries),
     id: String(issue.shortId ?? issue.id),
     title: String(issue.title).slice(0, 160),
     service: project,

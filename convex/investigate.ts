@@ -48,14 +48,19 @@ export const ask = action({
         throw new ConvexError(
           "The evidence changed. Ask again on the current incident.",
         );
-      input = modelInput(question, incident);
+      input = JSON.stringify({
+        ...JSON.parse(modelInput(question, incident)),
+        Daytona: team.verification ?? undefined,
+      });
     }
     const model = process.env.OPENAI_MODEL || defaultModel;
     const client = new OpenAI({ apiKey: key, timeout: 45000, maxRetries: 0 });
     try {
       const response = await client.responses.create({
         model,
-        instructions,
+        instructions:
+          instructions +
+          " A supplied Daytona receipt is an isolated functional comparison, not a deployed fix. Attribute it to [Daytona]. If detail.observed is false, the input is a hypothesis.",
         input,
         store: false,
         max_output_tokens: 1600,

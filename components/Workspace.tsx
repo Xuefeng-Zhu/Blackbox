@@ -23,9 +23,15 @@ import {
   total,
   type Incident,
 } from "@/lib/incident";
+import { verificationReport } from "./Verification";
+import type { Receipt } from "@/lib/replayTarget";
 import { Chart, Timeline, Investigation } from "./Panels";
 
-function download(d: Incident, verified: ReturnType<typeof reproduce> | null) {
+function download(
+  d: Incident,
+  verified: ReturnType<typeof reproduce> | null,
+  result?: Receipt | null,
+) {
   const report = [
     "# " + d.id + " — " + d.title,
     d === demo
@@ -51,11 +57,15 @@ function download(d: Incident, verified: ReturnType<typeof reproduce> | null) {
     "## Verification",
     verified
       ? `Controlled replay of ${verified.requests} requests. ${verified.broken} failures on release, ${verified.timeoutOnly} after changing only the timeout, ${verified.fixed} after restoring retries. No production fix was deployed.`
-      : "Not verified. Timing and checkpoint attribution alone do not prove causality.",
+      : result
+        ? verificationReport(result)
+        : "Not verified. Timing and checkpoint attribution alone do not prove causality.",
     "## Follow-up",
     d === demo
       ? "Review provider tail latency and idempotency before restoring retries."
-      : "Confirm the release timeline and reproduce the failing input in isolation.",
+      : result
+        ? "Review the generated checks and validation rule before integrating them."
+        : "Confirm the release timeline and reproduce the failing input in isolation.",
   ].join("\n\n");
   const link = document.createElement("a");
   link.href = URL.createObjectURL(
@@ -199,7 +209,13 @@ export default function Workspace({ account }: { account?: Account }) {
             </button>
             <button
               className="btn"
-              onClick={() => download(d, sample ? (trial ?? null) : null)}
+              onClick={() =>
+                download(
+                  d,
+                  sample ? (trial ?? null) : null,
+                  sample ? null : team?.verification,
+                )
+              }
             >
               <Upload />
               Export
@@ -237,11 +253,13 @@ export default function Workspace({ account }: { account?: Account }) {
               d.time,
               d.evidence?.checkpoint,
               d.release,
+              team?.target?.key,
               sample,
               !!team,
               !!settings?.openai,
             ])}
             room={room}
+            team={sample ? null : (team ?? null)}
             useModel={!!team && !!settings?.openai}
             data={d}
             trial={sample ? (trial ?? null) : null}

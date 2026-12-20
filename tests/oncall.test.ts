@@ -4,6 +4,7 @@ import { getExpectedTwilioSignature } from "twilio/lib/webhooks/webhooks";
 import schema from "../convex/schema";
 import { api } from "../convex/_generated/api";
 import { readFileSync } from "node:fs";
+import { targetKey, publicTarget } from "../lib/replayTarget";
 import spoken from "../app/demo/spoken.json";
 import { event, checkpoint } from "../lib/publicRun";
 import {
@@ -303,6 +304,20 @@ const matched = {
   error: event.error,
 };
 const replayResult = {
+  detail: {
+    key: targetKey(publicTarget("coupon")),
+    issue: event.issue,
+    checkpoint: checkpoint.id,
+    repo: "ffelten/orbit-billing",
+    frame: event.frame,
+    method: event.method,
+    line: event.line,
+    model: "gpt-6-luna",
+    candidate: "test",
+    tests: "test",
+    digest: "abc",
+    observed: true,
+  },
   commit: checkpoint.commit,
   finishedAt: Date.now(),
   elapsedMs: 1280,

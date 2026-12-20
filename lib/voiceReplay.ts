@@ -1,5 +1,5 @@
 import type { Incident } from "./incident";
-import { event } from "./publicRun";
+import { exampleFor, examples, targetFor } from "./replayTarget";
 import type { Infer } from "convex/values";
 import type { receipt } from "../convex/schema";
 
@@ -66,10 +66,8 @@ export function replayCommand(input: string): ReplayLanguage | null {
 
 export function supportsReplay(data: Incident) {
   return (
-    data.id === event.issue &&
-    data.release === event.release &&
-    data.time === event.time &&
-    data.environment === event.environment
+    !!exampleFor(data) ||
+    typeof targetFor(data, process.env.REPLAY_GITHUB_REPO ?? "") !== "string"
   );
 }
 
@@ -99,6 +97,42 @@ export async function voiceReplay(
   const [invalid, welcome, annual] = result.results;
   const line = invalid.original.split(" L")[1];
   const count = result.results.length * 2;
+  if (
+    result.detail &&
+    (!result.detail.observed ||
+      result.detail.issue !== examples.coupon.issue ||
+      result.commit !== examples.coupon.commit)
+  ) {
+    const detail = result.detail;
+    const name = detail.method.replaceAll("_", " ");
+    const period =
+      detail.issue === examples.period.issue &&
+      detail.method === examples.period.method;
+    const zhOutcome = period
+      ? "候选方案会先校验计费周期。"
+      : "候选方案会提前拦截无效输入。";
+    const enOutcome = period
+      ? "The candidate validates the billing period first."
+      : "The candidate rejects the invalid input before the call.";
+    const prefix = zh
+      ? cached
+        ? "这是 Daytona 十分钟内的共享结果。"
+        : "Daytona 新一轮验证完成。"
+      : cached
+        ? "Using a shared Daytona result from the last ten minutes."
+        : "New Daytona run complete.";
+    return {
+      ok: true,
+      text: zh
+        ? prefix +
+          (detail.observed ? "" : "使用推测输入。") +
+          `第 ${detail.line} 行复现了异常。${zhOutcome}两组正常输入的结果保持不变。仅在沙箱验证，未部署修复。`
+        : prefix +
+          " " +
+          (detail.observed ? "" : "With inferred inputs, ") +
+          `${name} reproduced the error on line ${detail.line}. ${enOutcome} Both valid results were unchanged. No fix was deployed.`,
+    };
+  }
   const text = zh
     ? (cached
         ? "这是 Daytona 十分钟内的共享结果。"

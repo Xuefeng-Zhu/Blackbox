@@ -19,9 +19,33 @@ export const incident = v.object({
   counts: v.array(v.number()),
   times: v.array(v.number()),
   evidence: v.optional(evidence),
+  fault: v.optional(
+    v.object({
+      type: v.string(),
+      path: v.string(),
+      line: v.number(),
+      method: v.string(),
+    }),
+  ),
 });
 export const receipt = v.object({
   commit: v.string(),
+  detail: v.optional(
+    v.object({
+      key: v.string(),
+      issue: v.string(),
+      checkpoint: v.string(),
+      repo: v.string(),
+      frame: v.string(),
+      method: v.string(),
+      line: v.number(),
+      model: v.string(),
+      candidate: v.string(),
+      tests: v.string(),
+      digest: v.string(),
+      observed: v.boolean(),
+    }),
+  ),
   finishedAt: v.number(),
   elapsedMs: v.number(),
   results: v.array(
@@ -37,8 +61,12 @@ export default defineSchema({
     starts: v.array(v.number()),
     retryAt: v.number(),
     last: v.optional(receipt),
+    period: v.optional(receipt),
+    team: v.optional(receipt),
+    teamOrg: v.optional(v.string()),
   }),
   onCall: defineTable({
+    org: v.optional(v.string()),
     sid: v.optional(v.string()),
     snapshot: incident,
     turn: v.number(),

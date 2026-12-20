@@ -55,7 +55,10 @@ export function EvidenceText({
 
 type Turn = { question: string; text: string; model: string };
 
-export function useDemoChat(replay: ReturnType<typeof useDaytona>["replay"]) {
+export function useDemoChat(
+  replay: ReturnType<typeof useDaytona>["replay"],
+  period = false,
+) {
   const [draft, setDraft] = useState("");
   const [turns, setTurns] = useState<Turn[]>([]);
   const [pending, setPending] = useState("");
@@ -112,6 +115,7 @@ export function useDemoChat(replay: ReturnType<typeof useDaytona>["replay"]) {
         {
           visitor: visitor.current,
           question,
+          period,
           previousQuestion: turns.at(-1)?.question,
         },
       );
@@ -137,6 +141,7 @@ export function useDemoChat(replay: ReturnType<typeof useDaytona>["replay"]) {
     }
   }
   return {
+    period,
     draft,
     setDraft,
     turns,

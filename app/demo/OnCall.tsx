@@ -12,6 +12,7 @@ import {
 } from "lucide-react";
 import { ConvexError } from "convex/values";
 import { replayCommand, replayPhrase } from "@/lib/voiceReplay";
+import { examples } from "@/lib/replayTarget";
 import { event, checkpoint } from "@/lib/publicRun";
 import { capture, type Capture, type Sample } from "./capture";
 import styles from "./oncall.module.css";
@@ -19,7 +20,7 @@ import spoken from "./spoken.json";
 import type { useDemoChat } from "./Luna";
 
 type Chat = ReturnType<typeof useDemoChat>;
-const briefing =
+const couponBriefing =
   "Sentry caught one unknown coupon error in the billing test. The release matches an Entire checkpoint with " +
   checkpoint.files.length +
   " changed files. To test the checkout handler in Daytona, say, " +
@@ -46,6 +47,11 @@ export function OnCall({
   call: boolean;
   close: () => void;
 }) {
+  const briefing = chat.period
+    ? "Sentry caught an invalid subscription period on line 33. To test a validation rule in Daytona, say, " +
+      replayPhrase +
+      "."
+    : couponBriefing;
   const modal = useRef<HTMLDialogElement>(null);
   const session = useRef<Capture | null>(null);
   const [phase, setPhase] = useState<Phase>(call ? "ringing" : "idle");
@@ -232,7 +238,10 @@ export function OnCall({
             <Phone size={30} />
           </div>
           <h2 id="call-title">Blackbox on-call</h2>
-          <p>Incoming browser demo · {event.issue}</p>
+          <p>
+            Incoming browser demo ·{" "}
+            {chat.period ? examples.period.issue : event.issue}
+          </p>
           <p>
             Answer to hear the incident briefing. Your microphone stays off
             until you start recording.
@@ -267,7 +276,8 @@ export function OnCall({
                     ? latest?.model === "Daytona"
                       ? "Daytona · Voice command"
                       : "GPT-6 Luna · Live answer"
-                    : "Incident briefing · " + event.issue}
+                    : "Incident briefing · " +
+                      (chat.period ? examples.period.issue : event.issue)}
                 </b>
                 {answer && (
                   <p>
@@ -307,10 +317,12 @@ export function OnCall({
                     <Mic size={18} />
                     {answer ? "Ask a follow-up" : "Start recording"}
                   </button>
-                  <button onClick={() => start(true)}>
-                    <AudioLines size={18} />
-                    Transcribe sample
-                  </button>
+                  {!chat.period && (
+                    <button onClick={() => start(true)}>
+                      <AudioLines size={18} />
+                      Transcribe sample
+                    </button>
+                  )}
                 </div>
                 {call ? (
                   <div className={styles.command}>
@@ -329,10 +341,12 @@ export function OnCall({
                     </small>
                   </div>
                 ) : (
-                  <small>
-                    The sample uses the original 2.47 s clip. No microphone
-                    needed.
-                  </small>
+                  !chat.period && (
+                    <small>
+                      The sample uses the original 2.47 s clip. No microphone
+                      needed.
+                    </small>
+                  )
                 )}
               </>
             )}
@@ -370,7 +384,7 @@ export function OnCall({
                 <small>
                   {transcript.length}/500 ·{" "}
                   {call && replayCommand(transcript)
-                    ? "Only the fixed coupon tests will run."
+                    ? "Only the current incident will be tested."
                     : "OpenAI receives this question and the previous one."}
                 </small>
                 <div className={styles.row}>
@@ -390,11 +404,11 @@ export function OnCall({
             )}
             {phase === "verifying" && (
               <div className={styles.brief}>
-                <b>Daytona · Verifying checkout</b>
+                <b>Daytona · Verifying incident</b>
                 <p dir="auto">{transcript}</p>
                 <small>
-                  Comparing the original and proposed handler on three coupons.
-                  No patch will be deployed.
+                  Comparing original and proposed behavior on three inputs. No
+                  patch will be deployed.
                 </small>
               </div>
             )}

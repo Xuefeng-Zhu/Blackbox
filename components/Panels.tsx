@@ -1,3 +1,7 @@
+import type { FunctionReturnType } from "convex/server";
+import { Verification } from "./Verification";
+import styles from "@/app/demo/daytona.module.css";
+import { replayCommand, voiceReplay } from "@/lib/voiceReplay";
 import { useEffect, useRef, useState } from "react";
 import { ConvexError } from "convex/values";
 import { useAction } from "convex/react";
@@ -307,6 +311,7 @@ function Microphone({
   );
 }
 type Props = {
+  team: FunctionReturnType<typeof api.incidents.team>;
   room: string;
   useModel: boolean;
   data: Incident;
@@ -317,6 +322,7 @@ type Props = {
   verify: () => void;
 };
 export function Investigation({
+  team,
   data: d,
   room,
   useModel,
@@ -335,6 +341,58 @@ export function Investigation({
   const [thinking, setThinking] = useState(false);
   const [problem, setProblem] = useState("");
   const investigate = useAction(api.investigate.ask);
+  const runReplay = useAction(api.daytona.replay);
+  const [running, setRunning] = useState(false);
+  const [failed, setFailed] = useState("");
+  const [lastRun, setLastRun] = useState<number>();
+  const active = useRef(false);
+  useEffect(() => {
+    active.current = true;
+    return () => {
+      active.current = false;
+    };
+  }, []);
+  async function generate(voiceText?: string) {
+    if (!team?.admin || !team.target || !d.evidence || running) return;
+    setFailed("");
+    setRunning(true);
+    const source = {
+      issue: d.id,
+      time: d.time,
+      checkpoint: d.evidence.checkpoint,
+    };
+    const language = voiceText ? replayCommand(voiceText) : null;
+    const execute = async () => {
+      try {
+        const response = await runReplay({ team: source });
+        setLastRun(response.cached ? undefined : response.result.finishedAt);
+        return response;
+      } catch (error) {
+        setFailed(
+          error instanceof ConvexError
+            ? String(error.data)
+            : "Could not complete verification.",
+        );
+      }
+    };
+    try {
+      if (!language) await execute();
+      else {
+        const spoken = await voiceReplay(language, execute);
+        if (!active.current) return;
+        setAsked(voiceText!);
+        setProblem("");
+        setReply({ model: "Daytona", text: spoken.text });
+        if (window.speechSynthesis) {
+          const speech = new SpeechSynthesisUtterance(spoken.text);
+          speech.lang = language === "zh" ? "zh-CN" : "en-US";
+          window.speechSynthesis.speak(speech);
+        }
+      }
+    } finally {
+      setRunning(false);
+    }
+  }
   async function ask(question: string) {
     if (thinking) return;
     setAsked(question);
@@ -465,6 +523,55 @@ export function Investigation({
           </>
         )
       )}
+      {team && (
+        <section className={styles.card} aria-label="Team verification">
+          <div className={styles.header}>
+            <h3>Daytona verification</h3>
+            {team.admin && team.target && (
+              <button
+                onClick={() => void generate()}
+                disabled={running || thinking}
+              >
+                <FlaskConical size={16} />
+                {running ? "Verifying…" : "Generate and test"}
+              </button>
+            )}
+          </div>
+          {team.problem && <p>{team.problem}</p>}
+          {team.target && (
+            <>
+              <p>
+                <code>{team.target.repo}</code> · {team.target.path} L
+                {team.target.line}
+              </p>
+              <small>
+                GPT-6 Luna uses the public source, checkpoint file list and
+                exception location to propose test inputs and a validation rule.
+                Daytona runs both versions offline. No deployment.
+              </small>
+              {team.admin ? (
+                <small>
+                  Or say “Reproduce the incident and verify the fix” with the
+                  microphone below.
+                </small>
+              ) : (
+                <small>An administrator can start verification.</small>
+              )}
+            </>
+          )}
+          {failed && <p role="alert">{failed}</p>}
+          {team.verification && !running && (
+            <Verification
+              result={team.verification}
+              status={
+                lastRun === team.verification.finishedAt
+                  ? "New run"
+                  : "Previous run"
+              }
+            />
+          )}
+        </section>
+      )}
       <div className="questions">
         {asked ? (
           <div className="response" role="status">
@@ -485,7 +592,11 @@ export function Investigation({
             ) : reply ? (
               <>
                 <div style={{ whiteSpace: "pre-wrap" }}>{reply.text}</div>
-                <small>OpenAI · {reply.model}</small>
+                <small>
+                  {reply.model === "Daytona"
+                    ? "Daytona · Voice command"
+                    : "OpenAI · " + reply.model}
+                </small>
               </>
             ) : (
               answer(asked, d, !!trial)
@@ -526,7 +637,15 @@ export function Investigation({
             maxLength={500}
             onChange={(e) => setQuery(e.target.value)}
           />
-          <Microphone enabled={voice} setup={setup} done={setQuery} />
+          <Microphone
+            enabled={voice && !running}
+            setup={setup}
+            done={(text) => {
+              if (team?.admin && team.target && replayCommand(text))
+                void generate(text);
+              else setQuery(text);
+            }}
+          />
           <button
             className="submit"
             disabled={thinking || !query.trim()}

@@ -4,6 +4,8 @@ import { validateRequest } from "twilio/lib/webhooks/webhooks";
 import { ConvexError, v } from "convex/values";
 import { action, internalAction } from "./_generated/server";
 import { replayCommand, supportsReplay, voiceReplay } from "../lib/voiceReplay";
+import { runReplay } from "./daytona";
+import { exampleFor, targetFor, targetKey } from "../lib/replayTarget";
 import { api, internal } from "./_generated/api";
 import { requireTeam } from "./permissions";
 import { callSeconds, invite, phoneConfig } from "../lib/callFlow";
@@ -118,6 +120,12 @@ export const investigate = internalAction({
       }
       previous = scrub(question);
       const command = replayCommand(question);
+      const example = exampleFor(row.snapshot);
+      const target = targetFor(
+        row.snapshot,
+        process.env.REPLAY_GITHUB_REPO ?? "",
+      );
+      const org = process.env.WORKOS_ORG_ID;
       const supported = supportsReplay(row.snapshot);
       if (command) {
         if (!supported) {
@@ -127,15 +135,27 @@ export const investigate = internalAction({
               : "No Daytona test matches this incident. No sandbox was started.";
           return;
         }
-        const reply = await voiceReplay(command, () =>
-          ctx.runAction(api.daytona.replay, {}),
-        );
+        const reply = await voiceReplay(command, async () => {
+          if (example)
+            return ctx.runAction(api.daytona.replay, {
+              period: example === "period",
+            });
+          if (!org || org !== row.org || typeof target === "string") return;
+          return runReplay(ctx, target, org);
+        });
         answer = reply.text;
         return;
       }
-      const daytona = supported
-        ? await ctx.runQuery(api.replays.latest, {})
-        : null;
+      const daytona = example
+        ? await ctx.runQuery(api.replays.latest, {
+            period: example === "period",
+          })
+        : org && org === row.org && typeof target !== "string"
+          ? await ctx.runQuery(internal.replays.teamResult, {
+              org,
+              key: targetKey(target),
+            })
+          : null;
       const client = new OpenAI({
         apiKey: process.env.OPENAI_API_KEY,
         timeout: 20000,

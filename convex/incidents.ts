@@ -1,6 +1,7 @@
 import { query, mutation, internalMutation, action } from "./_generated/server";
 import { internal } from "./_generated/api";
 import { ConvexError, v } from "convex/values";
+import { targetFor, targetKey } from "../lib/replayTarget";
 import { requireTeam } from "./permissions";
 import { evidence, incident } from "./schema";
 import { phoneConfig } from "../lib/callFlow";
@@ -60,16 +61,41 @@ export const team = query({
     )
       return null;
     const org = await requireTeam(ctx);
+    const data =
+      (
+        await ctx.db
+          .query("cases")
+          .withIndex("by_org", (q) => q.eq("org", org))
+          .unique()
+      )?.data ?? null;
+    const target = data
+      ? targetFor(data, process.env.REPLAY_GITHUB_REPO ?? "")
+      : null;
+    const runs =
+      target && typeof target !== "string"
+        ? await ctx.db.query("sandboxRuns").unique()
+        : null;
     return {
       admin: user.role === "admin",
       calling: user.role === "admin" && !!phoneConfig(),
-      data:
-        (
-          await ctx.db
-            .query("cases")
-            .withIndex("by_org", (q) => q.eq("org", org))
-            .unique()
-        )?.data ?? null,
+      data,
+      problem: typeof target === "string" ? target : null,
+      target:
+        target && typeof target !== "string"
+          ? {
+              path: target.frame,
+              line: target.line,
+              repo: target.repo,
+              key: targetKey(target),
+            }
+          : null,
+      verification:
+        target &&
+        typeof target !== "string" &&
+        runs?.teamOrg === org &&
+        runs.team?.detail?.key === targetKey(target)
+          ? runs.team
+          : null,
     };
   },
 });

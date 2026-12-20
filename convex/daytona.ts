@@ -2,131 +2,269 @@
 
 import { createHash } from "node:crypto";
 import { Daytona } from "@daytona/sdk";
-import { ConvexError, type Infer } from "convex/values";
-import { action } from "./_generated/server";
-import { internal } from "./_generated/api";
-import type { receipt } from "./schema";
-import { checkpoint, controls, event } from "../lib/publicRun";
+import OpenAI from "openai";
+import { ConvexError, v } from "convex/values";
+import { action, type ActionCtx } from "./_generated/server";
+import { api, internal } from "./_generated/api";
+import { requireTeam } from "./permissions";
+import { controls, model } from "../lib/publicRun";
+import {
+  publicTarget,
+  targetKey,
+  targetFor,
+  pythonFile,
+  type Receipt,
+  type Target,
+} from "../lib/replayTarget";
+import {
+  planInstructions,
+  planFormat,
+  parsePlan,
+  buildProgram,
+} from "../lib/replayPlan";
 
-type Receipt = Infer<typeof receipt>;
-const digest =
-  "e67dbcc299cf79a08859ed28d433cf4ed3a7fdb3630c22622c7cdea713e6680b";
-
-// Only the reviewed module crosses into the sandbox. The candidate is a new
-// caller around the original function, never a patch to the upstream project.
-function script(source: string) {
-  return `import json, traceback
-exec(compile(${JSON.stringify(source)}, ${JSON.stringify(event.frame)}, "exec"))
-
-def checkout(code):
-    try:
-        return apply_coupon(1200, code)
-    except UnknownCouponError:
-        return "Ask for another code"
-
-def baseline(code):
-    try:
-        return apply_coupon(1200, code)
-    except UnknownCouponError as error:
-        frame = traceback.extract_tb(error.__traceback__)[-1]
-        return f"{type(error).__name__} L{frame.lineno}"
-
-print(json.dumps([[baseline(code), checkout(code)] for code in ${JSON.stringify(controls.map((c) => c.code))}]))
-`;
+type ResponseData = { result: Receipt; cached: boolean };
+async function read(url: string, max = 32000) {
+  const response = await fetch(url, {
+    redirect: "error",
+    signal: AbortSignal.timeout(12000),
+    headers: { "User-Agent": "Blackbox-replay" },
+  });
+  if (!response.ok || Number(response.headers.get("content-length")) > max)
+    throw Error();
+  const text = await response.text();
+  if (!text || text.length > max) throw Error();
+  return text;
 }
 
-function verify(stdout: string) {
-  const actual: unknown = JSON.parse(stdout);
-  if (!Array.isArray(actual) || actual.length !== controls.length)
+async function sources(t: Target) {
+  const raw = "https://raw.githubusercontent.com/" + t.repo + "/";
+  const base = raw + t.commit + "/";
+  const checkpointPath = t.checkpoint.slice(0, 2) + "/" + t.checkpoint.slice(2);
+  const [source, metadata] = await Promise.all([
+    read(base + t.frame),
+    read(
+      raw + "entire/checkpoints/v1/" + checkpointPath + "/0/metadata.json",
+      250000,
+    ),
+  ]);
+  const digest = createHash("sha256").update(source).digest("hex");
+  if (t.digest && digest !== t.digest) throw Error();
+  const session = JSON.parse(metadata);
+  if (
+    session.checkpoint_id !== t.checkpoint ||
+    (session.commit_sha && session.commit_sha !== t.commit) ||
+    !Array.isArray(session.files_touched) ||
+    !session.files_touched.includes(t.frame)
+  )
     throw Error();
-  return controls.map(({ code, cents }, i) => {
-    const pair = actual[i];
+  if (!t.digest) {
+    const revision = JSON.parse(
+      await read(
+        "https://api.github.com/repos/" + t.repo + "/commits/" + t.commit,
+        1000000,
+      ),
+    );
     if (
-      !Array.isArray(pair) ||
-      pair.length !== 2 ||
-      pair[0] !== (cents ?? `${event.error} L${event.line}`) ||
-      pair[1] !== (cents ?? "Ask for another code")
+      revision.sha !== t.commit ||
+      !revision.commit?.message
+        ?.split("\n")
+        .some((s: string) => s.trim() === "Entire-Checkpoint: " + t.checkpoint)
     )
       throw Error();
-    const display = (v: number | string) =>
-      typeof v === "number" ? "$" + (v / 100).toFixed(2) : v;
-    return { code, original: display(pair[0]), candidate: display(pair[1]) };
-  });
+  }
+  const files: string[] = session.files_touched
+    .filter((f: unknown) => typeof f === "string" && pythonFile(f))
+    .slice(0, 40);
+  const test = files.find((f) =>
+    f.endsWith("/test_" + t.frame.split("/").pop()),
+  );
+  const tests = test ? await read(base + test).catch(() => "") : "";
+  return { source, digest, files, tests: tests.slice(0, 6000) };
 }
 
-async function execute(apiKey: string) {
-  const response = await fetch(
-    `https://raw.githubusercontent.com/ffelten/orbit-billing/${checkpoint.commit}/${event.frame}`,
-    {
-      redirect: "error",
-      signal: AbortSignal.timeout(10000),
-    },
-  );
-  if (!response.ok) throw Error();
-  const source = await response.text();
-  if (createHash("sha256").update(source).digest("hex") !== digest)
-    throw Error();
-  const client = new Daytona({ apiKey });
+export async function runReplay(
+  ctx: ActionCtx,
+  t: Target,
+  org?: string,
+  period = false,
+): Promise<ResponseData> {
+  const apiKey = process.env.DAYTONA_API_KEY;
+  if (!apiKey)
+    throw new ConvexError(
+      "Daytona is offline. The recorded results are still available.",
+    );
+  const scope = { key: targetKey(t), org, period };
+  const slot = await ctx.runMutation(internal.replays.reserve, scope);
+  if (slot.status === "cached") return { result: slot.last, cached: true };
+  if (slot.status === "busy")
+    throw new ConvexError(
+      "A run is in progress or cooling down. Try again shortly.",
+    );
+  if (slot.status === "limit")
+    throw new ConvexError(
+      "The shared sandbox limit has been reached. Check back later.",
+    );
+  const { startedAt } = slot;
+  let stage = "verify the commit, checkpoint and source";
   try {
-    const sandbox = await client.v2.create({
-      networkPolicy: { blockAll: true },
-      lifecyclePolicy: { timeoutSeconds: 120, onTimeout: "delete" },
-      waitSeconds: 30,
+    const { source, digest, files, tests } = await sources(t);
+    stage = "generate a valid regression test and input check";
+    if (!process.env.OPENAI_API_KEY) throw Error();
+    const client = new OpenAI({
+      apiKey: process.env.OPENAI_API_KEY,
+      timeout: 45000,
+      maxRetries: 0,
     });
+    const response = await client.responses.create({
+      model,
+      store: false,
+      max_output_tokens: 1800,
+      instructions: planInstructions,
+      text: { format: planFormat },
+      input: JSON.stringify({
+        exception: t.error,
+        method: t.method,
+        line: t.line,
+        file: t.frame,
+        commit: t.commit,
+        checkpoint: t.checkpoint,
+        changedPythonFiles: files,
+        source: source
+          .split("\n")
+          .map(
+            (line, i) =>
+              (i + 1 === t.line ? "TARGET " : "") + (i + 1) + " | " + line,
+          )
+          .join("\n"),
+        targetBranch: source
+          .split("\n")
+          .slice(Math.max(0, t.line - 5), t.line)
+          .join("\n"),
+        tests,
+        knownInputs: t.inputs ?? [],
+      }),
+    });
+    if (response.status !== "completed") throw Error();
+    const plan = parsePlan(response.output_text, t);
+    const program = buildProgram(source, t, plan);
+    stage =
+      "reproduce the exception and verify the proposed guard in isolation";
+    const daytona = new Daytona({ apiKey });
+    let output: string;
     try {
-      const run = await sandbox.exec(
-        { argv: ["python3", "-I", "-c", script(source)] },
-        { executionTimeoutSeconds: 15, timeoutSeconds: 22 },
-      );
-      if (run.exitCode !== 0) throw Error();
-      return verify(run.stdout);
+      const sandbox = await daytona.v2.create({
+        networkPolicy: { blockAll: true },
+        lifecyclePolicy: { timeoutSeconds: 120, onTimeout: "delete" },
+        waitSeconds: 30,
+      });
+      try {
+        const run = await sandbox.exec(
+          { argv: ["python3", "-I", "-c", program.script] },
+          { executionTimeoutSeconds: 15, timeoutSeconds: 22 },
+        );
+        if (run.exitCode !== 0 || run.stdout.length > 1500) throw Error();
+        output = run.stdout;
+      } finally {
+        await sandbox.delete({ timeoutSeconds: 15 });
+      }
     } finally {
-      await sandbox.delete({ timeoutSeconds: 15 });
+      await daytona.close();
     }
-  } finally {
-    await client.close();
+    const pairs: unknown = JSON.parse(output);
+    if (!Array.isArray(pairs) || pairs.length !== 2) throw Error();
+    const coupon = !!t.inputs && t.method === "apply_coupon";
+    const results = plan.cases.map((args, i) => {
+      const code = coupon
+        ? String(args.code)
+        : i === 0
+          ? "Incident"
+          : "Control " + i;
+      if (!i)
+        return {
+          code,
+          original: t.error + " L" + t.line,
+          candidate: plan.message,
+        };
+      const pair = pairs[i - 1];
+      if (
+        !Array.isArray(pair) ||
+        pair.length !== 2 ||
+        pair[0] !== pair[1] ||
+        !(
+          typeof pair[0] === "string" ||
+          typeof pair[0] === "number" ||
+          typeof pair[0] === "boolean"
+        ) ||
+        (coupon && pair[0] !== controls[i].cents)
+      )
+        throw Error();
+      const amount = coupon
+        ? "$" + (Number(pair[0]) / 100).toFixed(2)
+        : JSON.stringify(pair[0]).slice(0, 150);
+      return { code, original: amount, candidate: amount };
+    });
+    const finishedAt = Date.now();
+    const result = {
+      commit: t.commit,
+      finishedAt,
+      elapsedMs: finishedAt - startedAt,
+      results,
+      detail: {
+        key: scope.key,
+        issue: t.issue,
+        repo: t.repo,
+        checkpoint: t.checkpoint,
+        method: t.method,
+        frame: t.frame,
+        line: t.line,
+        digest,
+        observed: !!t.inputs,
+        model: response.model,
+        candidate: program.candidate,
+        tests: program.tests,
+      },
+    };
+    await ctx.runMutation(internal.replays.finish, {
+      ...scope,
+      startedAt,
+      result,
+    });
+    return { result, cached: false };
+  } catch {
+    await ctx.runMutation(internal.replays.finish, { startedAt });
+    throw new ConvexError(
+      "Blackbox could not " + stage + ". No fix was verified.",
+    );
   }
 }
 
 export const replay = action({
-  args: {},
-  handler: async (ctx): Promise<{ result: Receipt; cached: boolean }> => {
-    const key = process.env.DAYTONA_API_KEY;
-    if (!key)
-      throw new ConvexError(
-        "Daytona is offline. The recorded results are still available.",
+  args: {
+    period: v.optional(v.boolean()),
+    team: v.optional(
+      v.object({ issue: v.string(), time: v.string(), checkpoint: v.string() }),
+    ),
+  },
+  handler: async (ctx, { period, team }): Promise<ResponseData> => {
+    if (!team)
+      return runReplay(
+        ctx,
+        publicTarget(period ? "period" : "coupon"),
+        undefined,
+        period,
       );
-    const slot = await ctx.runMutation(internal.replays.reserve, {});
-    if (slot.status === "cached") return { result: slot.last, cached: true };
-    if (slot.status === "busy")
-      throw new ConvexError(
-        "A run is in progress or cooling down. Try again shortly.",
-      );
-    if (slot.status === "limit")
-      throw new ConvexError(
-        "The shared sandbox limit has been reached. Check back later.",
-      );
-    const { startedAt } = slot;
-    try {
-      const results = await execute(key);
-      const finishedAt = Date.now();
-      const result = {
-        results,
-        commit: checkpoint.commit,
-        finishedAt,
-        elapsedMs: finishedAt - startedAt,
-      };
-      await ctx.runMutation(internal.replays.finish, { startedAt, result });
-      return { result, cached: false };
-    } catch (error) {
-      console.warn(
-        "Sandbox replay failed",
-        error instanceof Error ? error.name : "unknown",
-      );
-      await ctx.runMutation(internal.replays.finish, { startedAt });
-      throw new ConvexError(
-        "Daytona could not verify all six checks. Try again shortly.",
-      );
-    }
+    const org = await requireTeam(ctx, true);
+    const data = (await ctx.runQuery(api.incidents.team, {}))?.data;
+    if (
+      !data ||
+      data.id !== team.issue ||
+      data.time !== team.time ||
+      data.evidence?.checkpoint !== team.checkpoint
+    )
+      throw new ConvexError("The evidence changed. Reload the incident.");
+    const target = targetFor(data, process.env.REPLAY_GITHUB_REPO ?? "");
+    if (typeof target === "string") throw new ConvexError(target);
+    return runReplay(ctx, target, org);
   },
 });

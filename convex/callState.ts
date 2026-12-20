@@ -23,7 +23,11 @@ export const reserve = internalMutation({
     const last = await ctx.db.query("onCall").order("desc").first();
     if (last && Date.now() - last._creationTime < lifetime)
       throw new ConvexError("Allow ten minutes between calls.");
-    const id = await ctx.db.insert("onCall", { snapshot: row.data, turn: 0 });
+    const id = await ctx.db.insert("onCall", {
+      org,
+      snapshot: row.data,
+      turn: 0,
+    });
     await ctx.scheduler.runAfter(lifetime, internal.callState.expire, { id });
     return id;
   },

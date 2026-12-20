@@ -184,7 +184,11 @@ export default function Replay() {
           </button>
         </div>
         <p className="intro">
-          Replay the captured investigation or ask GPT-6 Luna your own question.
+          Explore this incident or{" "}
+          <Link href="/demo/period" style={{ textDecoration: "underline" }}>
+            test a subscription billing error in Daytona
+          </Link>
+          .
         </p>
         <Luna chat={chat} go={go} />
         <div className="desk">
@@ -231,7 +235,7 @@ export default function Replay() {
                     "AI Decision Replay",
                     "Listen to the original question",
                     "What does the evidence prove?",
-                    "Can checkout handle the error?",
+                    "Can checkout reject invalid input?",
                   ][step]
                 }
               </h2>
