@@ -4,6 +4,8 @@
 
 ## AssemblyAI live agent
 
+In Demo and Team Mode, choose **Try on-call → Answer** and expand **Voice commands** to see examples for the selected incident and its teammates. The microphone button opens the same help in single-question mode. The list starts collapsed each time you open either interface. Viewing it does not turn on your microphone.
+
 In the Investigation panel, choose **Try on-call → Answer → Start live agent**. Allow microphone access, ask a question, then pause. AssemblyAI detects the end of your turn. Blackbox routes incident questions to GPT-6 Luna and speaks the response through AssemblyAI. Keep talking in the same session. To run a check, say “Reproduce the incident and verify the fix” or “请帮我复现故障，并验证修复方案”. A replay can use paid inference and a Daytona sandbox.
 
 The microphone streams to AssemblyAI during the call. Questions go to OpenAI automatically and spoken replies go to AssemblyAI for synthesis. Avoid sensitive details. Use **Mute** to pause microphone input or **End call** to disconnect. A session lasts up to two minutes. Use the separate recording option if you want to review the text of a question before submitting it.

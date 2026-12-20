@@ -52,7 +52,6 @@ import { repository } from "@/lib/publicRun";
 import { Timeline } from "./Panels";
 import QueueLayout, { useQueueReveal } from "./QueueLayout";
 import { CaseLinkStatus, CopyLinkButton, useCaseLink } from "./CaseLink";
-import VoiceHints from "./VoiceHints";
 import DemoVolume from "./DemoVolume";
 import {
   caseVolume,
@@ -665,10 +664,6 @@ function Investigation({
             </div>
           </>
         )}
-        <VoiceHints
-          issue={c.issue}
-          roster={personas.map((p) => ({ id: p.id, name: p.name }))}
-        />
         <div className="mt-3 text-xs text-muted-foreground">
           <span>
             {chat.scope?.idle ??

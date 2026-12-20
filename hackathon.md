@@ -4,7 +4,7 @@
 - **Event:** Build Break
 - **What it does:** Helps SRE teams take ownership of Sentry incidents, trace release changes, reproduce failures, verify candidate fixes in Daytona and hand off the evidence.
 - **Live app:** https://blackbox-buildbreak.vercel.app/
-- **Repo:** private
+- **Repo:** https://github.com/Xuefeng-Zhu/Blackbox
 - **Frontend:** Vercel
 - **Convex deployment:** https://terrific-fennec-195.convex.cloud
 - **Components:** none
@@ -13,7 +13,7 @@
 - **Auth:** WorkOS (team mode only)
 - **AI models:** assemblyai-stt-3-7-realtime-agent, assemblyai-tts-1-1, gpt-6-luna, universal-3-pro and universal-2 (recorded audio)
 - **Started:** 2026-12-19T22:33:32Z
-- **Last updated:** 2026-12-20T09:20:42Z
+- **Last updated:** 2026-12-20T09:34:16Z
 
 ## Partner evidence
 
@@ -118,7 +118,11 @@ Deployed the updated Q&A action to Convex. Asked GPT-6 Luna about all three issu
 Added WorkOS sign-in to the homepage, moved incident switching to the sidebar and kept room invitations separate from public case links. Verified sign-in, sign-out and sharing in Chrome (`app/home.tsx`, `components/CaseLink.tsx`).
 Aligned the incident timeline and evidence panels. The Daytona receipt now compares the failure with the proposed result and shows whether both control inputs stayed unchanged. Checked all three receipts on desktop and mobile (`components/DemoMode.tsx`, `components/Verification.tsx`).
 
-### 2026-12-20 - working tree
+### 2026-12-20 - 679b646
 Organized the demo evidence into Error, Changes, Inputs and Verification tabs. Removed vendor names from this section while keeping the source links and sandbox results (`components/DemoMode.tsx`, `components/Verification.tsx`).
 Full receipt opens Verification with the method visible and separate controls for the candidate and its test. Question citations select the relevant tab, including separate destinations for inputs and sandbox results (`components/CaseKit.tsx`, `tests/evidenceTabs.test.ts`).
 Checked arrow keys, Home and End in Chrome. Tested all four panels for three incidents at six viewport widths from 320 to 1440 pixels. The default coupon view at 375 pixels went from 2020 to 653 pixels tall.
+
+### 2026-12-20 - working tree
+Removed duplicate Voice commands help from the Demo and Team investigation panels. Both workspaces keep a single collapsed help section inside live calls or single-question voice input (`components/DemoMode.tsx`, `components/TeamMode.tsx`).
+Verified both modes in Chrome, including keyboard toggling, switching between live and recorded modes and reopening voice input at 375 pixels. Added regression tests for the initial state and placement (`tests/voiceHints.test.ts`).

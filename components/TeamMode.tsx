@@ -53,7 +53,6 @@ import { verificationReport } from "@/lib/verification";
 import { Luna, useDemoChat } from "@/app/demo/Luna";
 import { Chart } from "./Panels";
 import QueueLayout from "./QueueLayout";
-import VoiceHints from "./VoiceHints";
 import type { VoiceTriage } from "@/lib/voiceTriage";
 import {
   EvidenceCard,
@@ -630,7 +629,6 @@ function TeamCase({
         }
       />
       <Luna chat={chat} go={goToEvidence} triage={voice} />
-      <VoiceHints issue={d.id} roster={roster} />
       <div className="ws-grid">
         <div className="ws-col">
           <EvidenceCard
