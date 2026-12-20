@@ -3,6 +3,7 @@ import { internal } from "./_generated/api";
 import { ConvexError, v } from "convex/values";
 import { requireTeam } from "./permissions";
 import { evidence, incident } from "./schema";
+import { phoneConfig } from "../lib/callFlow";
 import {
   matches,
   normalize,
@@ -61,6 +62,7 @@ export const team = query({
     const org = await requireTeam(ctx);
     return {
       admin: user.role === "admin",
+      calling: user.role === "admin" && !!phoneConfig(),
       data:
         (
           await ctx.db

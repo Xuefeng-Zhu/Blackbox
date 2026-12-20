@@ -13,13 +13,13 @@
 - **Auth:** WorkOS (team mode only)
 - **AI models:** universal-3-pro, universal-2 (optional AssemblyAI transcription), gpt-6-luna (default for optional OpenAI questions)
 - **Started:** 2026-12-19T22:33:32Z
-- **Last updated:** 2026-12-20T00:08:55Z
+- **Last updated:** 2026-12-20T00:21:13Z
 
 ## Partner evidence
 
 - **Convex:** Syncs the demo verification result across clients and stores a team incident snapshot (`convex/schema.ts`, `convex/incidents.ts`, `components/Workspace.tsx`).
 - **WorkOS:** Optional team login with organization and admin checks, disabled in the public demo (`app/page.tsx`, `app/api/session/route.ts`, `convex/permissions.ts`, `convex/auth.config.ts`).
-- **AssemblyAI:** Optional recorded question transcription for team members (`convex/voice.ts`, `components/Panels.tsx`).
+- **AssemblyAI:** Transcribes questions from the public microphone, browser call and team workspace (`app/demo/OnCall.tsx`, `convex/demoVoice.ts`, `convex/voice.ts`).
 - **Entire:** Reads local checkpoint metadata and links an imported session to a release by full commit SHA (`scripts/checkpoint.mjs`, `lib/incident.ts`, `convex/incidents.ts`).
 - **Sentry:** Optional manual import of an issue and its latest event for a configured project (`convex/incidents.ts`, `lib/incident.ts`).
 
@@ -52,6 +52,13 @@ Sent a synthesized question through AssemblyAI and its unchanged transcript to G
 Added a public replay of the hosted test with reviewed Sentry and Entire evidence, the original synthesized audio, the AssemblyAI transcript and recorded GPT-6 Luna answers (`app/demo/Replay.tsx`, `lib/publicRun.ts`).
 Visitors can follow citations, compare three coupon inputs and export a Markdown report without signing in. The replay has no access to the live team workspace or provider credentials.
 
-### 2026-12-20 - working tree
+### 2026-12-20 - 379e528
 Added live GPT-6 Luna questions to every step of the public replay (`app/demo/Luna.tsx`, `convex/demoAsk.ts`). A Convex mutation limits anonymous requests across all visitors (`convex/demoQuota.ts`).
 Verified a signed-out Chinese question and follow-up locally. Luna calculated a 120-cent difference, cited the comparison inputs and explained why the two successful runs could not prove a fix.
+
+### 2026-12-20 - 2037b2c
+Linked four selected Claude Code actions to the incident in the Entire replay. The recorded test expected the exception for a different invalid coupon (`lib/publicRun.ts`, `app/demo/DecisionReplay.tsx`).
+
+### 2026-12-20 - working tree
+Added a public microphone and an on-call browser demo with an audible briefing, editable AssemblyAI transcripts and spoken GPT-6 Luna replies. Re-recorded the sample through a browser audio track and verified that Luna distinguished seven changed files from the two files shown in the selected actions.
+Added an optional WorkOS admin call flow with a fixed destination, PIN and three questions per call. Verified Twilio callbacks with simulated providers only (`convex/phone.ts`, `tests/oncall.test.ts`).

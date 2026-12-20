@@ -86,6 +86,7 @@ export default function Workspace({ account }: { account?: Account }) {
   const team = useQuery(api.incidents.team, account?.signedIn ? {} : "skip");
   const verify = useMutation(api.incidents.verify);
   const sync = useAction(api.incidents.sync);
+  const dial = useAction(api.phone.dial);
   const attach = useMutation(api.incidents.attach);
   const [live, setLive] = useState(false);
   const d = live && team?.data ? team.data : demo;
@@ -372,6 +373,46 @@ export default function Workspace({ account }: { account?: Account }) {
             )}
             {canManage && (
               <>
+                {team.data && (
+                  <>
+                    <div className="integration">
+                      <b>On-call · {team.data.id}</b>
+                      <button
+                        className="btn"
+                        disabled={busy || !team.calling}
+                        onClick={() => {
+                          const incident = team.data;
+                          if (
+                            !incident ||
+                            !confirm(
+                              "Call the configured on-call engineer now about " +
+                                incident.id +
+                                "? Twilio charges may apply. After PIN confirmation, voice questions are recorded and sent to AssemblyAI, and OpenAI receives the transcript and incident evidence.",
+                            )
+                          )
+                            return;
+                          void handle(async () => {
+                            await dial({
+                              issue: incident.id,
+                              eventUtc: incident.time,
+                            });
+                            setMessage(
+                              "Twilio accepted the call. The engineer must enter their PIN to hear the incident.",
+                            );
+                          });
+                        }}
+                      >
+                        Call engineer
+                      </button>
+                    </div>
+                    {!team.calling && (
+                      <p>
+                        Phone calls are off. Configure Twilio and the on-call
+                        number in Convex to enable them.
+                      </p>
+                    )}
+                  </>
+                )}
                 <form
                   className="actions"
                   onSubmit={(event) => {

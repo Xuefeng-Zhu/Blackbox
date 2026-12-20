@@ -6,12 +6,16 @@ import {
   ChevronDown,
   ChevronUp,
   LoaderCircle,
+  Mic,
+  PhoneIncoming,
   Sparkles,
   Trash2,
 } from "lucide-react";
 import { ConvexHttpClient } from "convex/browser";
 import { ConvexError } from "convex/values";
 import { api } from "@/convex/_generated/api";
+import { OnCall } from "./OnCall";
+import styles from "./oncall.module.css";
 
 const url = process.env.NEXT_PUBLIC_CONVEX_URL;
 const citations: Record<string, number> = {
@@ -54,6 +58,14 @@ export function useDemoChat() {
   const [expanded, setExpanded] = useState(false);
   const visitor = useRef("");
   const active = useRef<symbol | null>(null);
+  async function transcribe(pcm: ArrayBuffer) {
+    if (!url) throw new ConvexError("Live transcription unavailable.");
+    visitor.current ||= crypto.randomUUID();
+    return new ConvexHttpClient(url, { logger: false }).action(
+      api.demoVoice.transcribe,
+      { visitor: visitor.current, pcm },
+    );
+  }
   function clear() {
     active.current = null;
     setTurns([]);
@@ -90,7 +102,7 @@ export function useDemoChat() {
       if (active.current !== request) return false;
       setTurns((previous) => [...previous.slice(-7), { question, ...reply }]);
       if (question === draft.trim()) setDraft("");
-      return true;
+      return reply;
     } catch (error) {
       if (active.current === request) {
         setFailure(
@@ -117,6 +129,7 @@ export function useDemoChat() {
     expanded,
     setExpanded,
     clear,
+    transcribe,
     ask,
   };
 }
@@ -130,6 +143,7 @@ export function Luna({
 }) {
   const { turns, pending, expanded, draft, failure } = chat;
   const [focused, setFocused] = useState(false);
+  const [voice, setVoice] = useState<"call" | "mic" | null>(null);
   const last = turns.at(-1);
   const hasActivity = !!(pending || last || failure);
   function exchange(turn: Turn) {
@@ -176,6 +190,16 @@ export function Luna({
           onChange={(ev) => chat.setDraft(ev.target.value)}
         />
         <button
+          type="button"
+          className={styles.mic}
+          disabled={!!pending}
+          aria-label="Ask by microphone"
+          title="Ask by microphone"
+          onClick={() => setVoice("mic")}
+        >
+          <Mic size={19} />
+        </button>
+        <button
           className="btn primary"
           type="submit"
           disabled={!!pending || !draft.trim()}
@@ -191,6 +215,15 @@ export function Luna({
             ? "OpenAI receives this question and the previous one. Omit private details."
             : "Live Q&A on the public test data. No sign-in needed."}
         </span>
+        <button
+          type="button"
+          className={styles.launch}
+          disabled={!!pending}
+          onClick={() => setVoice("call")}
+        >
+          <PhoneIncoming size={14} />
+          Try on-call
+        </button>
         {(focused || draft) && <span>{draft.length}/500</span>}
         {hasActivity && (
           <button
@@ -203,6 +236,13 @@ export function Luna({
           </button>
         )}
       </div>
+      {voice && (
+        <OnCall
+          chat={chat}
+          call={voice === "call"}
+          close={() => setVoice(null)}
+        />
+      )}
       {expanded && hasActivity && (
         <div className="conversation">
           {turns.length > 1 && (

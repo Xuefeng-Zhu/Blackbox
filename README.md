@@ -4,6 +4,8 @@ Investigate a production error alongside the AI-assisted change that may have ca
 
 [Try the public investigation](https://blackbox-buildbreak.vercel.app/demo) without signing in. Inspect the captured coupon exception, compare the Sentry release with the [public commit](https://github.com/ffelten/orbit-billing/commit/29fe61172dd583f5adb0220c26563328f964ab38), play the original synthesized question, and inspect the recorded AssemblyAI transcript and GPT-6 Luna answers. Select an evidence citation to revisit its source. Compare three inputs and download the Markdown report.
 
+Choose **Try on-call → Answer** to hear a browser briefing. Select **Start recording**, ask a question and stop. Review or edit the AssemblyAI transcript and choose **Ask Luna** to hear the answer. Ask a follow-up or hang up to explore the cited evidence. The microphone next to the text field opens voice input directly. **Transcribe sample** runs the original clip through the same browser recorder and live services without microphone access.
+
 Choose **AI decisions** to replay four Claude Code actions from the public [orbit-billing repository](https://github.com/ffelten/orbit-billing). The test expects an exception for an unknown coupon. Ask GPT-6 Luna “Why did the tests pass if Sentry caught an error?” from any step. The report includes the reviewed actions and recorded answers and excludes your conversation.
 
 The replay uses session 0 of Entire checkpoint `d6c619d8c184`. Its four records are numbered by line in `transcript.jsonl`. To verify the summaries locally, run `node --experimental-strip-types scripts/verify-replay.mjs /path/to/orbit-billing` with the source commit and the full `entire/checkpoints/v1` history available locally. Only summaries are included in the demo and its model context. This reads an existing public checkpoint and does not create a session in your Entire account.
@@ -20,7 +22,20 @@ To enable live questions on `/demo`, set `PUBLIC_DEMO_QA=enabled` and `OPENAI_AP
 
 Convex counts attempts, including provider failures. The rolling limits are 5 per minute per tab ID and 12 per minute, 120 per day and 1,000 per 30 days across the deployment. The quota table contains timestamps and recent random tab IDs. Set provider spending limits separately.
 
+Public voice also requires `PUBLIC_DEMO_VOICE=enabled` and `ASSEMBLYAI_API_KEY` in Convex. Each 1–20 second clip is normalized to mono 16 kHz PCM. The server builds the WAV header and requests deletion of the temporary AssemblyAI job after processing. Live transcription has separate limits of 3 attempts per tab ID per minute and 6 per minute, 60 per day and 360 per 30 days globally. Browser speech playback uses the device's speech synthesis service. Use HTTPS or localhost and allow microphone access when prompted.
+
 Deploy Convex functions separately from the frontend. Keep provider secrets in the Convex deployment settings. Configure the exact application origin for CORS and the root URL for both sign-in and sign-out redirects in WorkOS.
+
+### Optional real phone calls
+
+The public demo stays in the browser. An administrator can manually call one prearranged, consenting engineer from **Workspace → Integrations → Call engineer** after importing a team incident. Phone service is disabled by default. An incident import alone never places a call.
+
+1. Use a voice-capable Twilio number and an eligible recipient. Confirm costs, recording consent and the handling of incident data with the team before enabling calls.
+2. In the Convex deployment settings, configure `TWILIO_ACCOUNT_SID`, `TWILIO_AUTH_TOKEN`, `TWILIO_FROM_NUMBER` and `ONCALL_TO_NUMBER` (both numbers in E.164 format). Set a private six-digit `ONCALL_PIN` shared separately with the engineer. Keep all of these off the frontend. The integration uses the deployment's HTTPS `CONVEX_SITE_URL` for signed callbacks, plus the existing AssemblyAI and OpenAI keys.
+3. Set `ONCALL_ENABLED=enabled` to enable dialing. Confirm the specific call in the team workspace. Twilio plays a recording notice and asks the recipient for the PIN before disclosing incident details. Hang up to decline. Ask a question after the beep and press # to finish. AssemblyAI transcribes the recording and Luna answers from a snapshot of that team's incident. Twilio reads the reply and prompts for the next question.
+4. Each call allows three questions of up to 20 seconds each and lasts up to five minutes. A ten-minute cooldown applies to all call attempts. Convex schedules deletion of the temporary incident copy and turn state after ten minutes. Cleanup requests for Twilio recordings and AssemblyAI transcripts are best effort. Check the provider consoles if callbacks or deletion fail. Removing the enable flag stops new calls.
+
+`tests/oncall.test.ts` exercises the phone flow using simulated providers. For a carrier test, verify PIN gating, a spoken reply and follow-up, and provider cleanup on a consenting test number.
 
 ## Run locally
 

@@ -8,11 +8,15 @@
  * @module
  */
 
+import type * as callState from "../callState.js";
 import type * as demoAsk from "../demoAsk.js";
 import type * as demoQuota from "../demoQuota.js";
+import type * as demoVoice from "../demoVoice.js";
+import type * as http from "../http.js";
 import type * as incidents from "../incidents.js";
 import type * as investigate from "../investigate.js";
 import type * as permissions from "../permissions.js";
+import type * as phone from "../phone.js";
 import type * as voice from "../voice.js";
 
 import type {
@@ -22,11 +26,15 @@ import type {
 } from "convex/server";
 
 declare const fullApi: ApiFromModules<{
+  callState: typeof callState;
   demoAsk: typeof demoAsk;
   demoQuota: typeof demoQuota;
+  demoVoice: typeof demoVoice;
+  http: typeof http;
   incidents: typeof incidents;
   investigate: typeof investigate;
   permissions: typeof permissions;
+  phone: typeof phone;
   voice: typeof voice;
 }>;
 

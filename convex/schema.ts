@@ -21,7 +21,16 @@ export const incident = v.object({
   evidence: v.optional(evidence),
 });
 export default defineSchema({
+  onCall: defineTable({
+    sid: v.optional(v.string()),
+    snapshot: incident,
+    turn: v.number(),
+    processing: v.optional(v.boolean()),
+    previous: v.optional(v.string()),
+    answer: v.optional(v.string()),
+  }).index("by_sid", ["sid"]),
   demoQuota: defineTable({
+    service: v.optional(v.literal("voice")),
     timestamps: v.array(v.number()),
     recent: v.array(v.object({ time: v.number(), visitor: v.string() })),
   }),
