@@ -69,6 +69,30 @@ export const change = v.object({
   from: v.optional(v.string()),
   to: v.optional(v.string()),
 });
+export const persona = v.union(
+  v.literal("avery"),
+  v.literal("blake"),
+  v.literal("casey"),
+);
+const demoTriage = v.object({
+  status,
+  owner: v.optional(persona),
+  version: v.number(),
+  updatedAt: v.number(),
+  history: v.array(
+    v.object({
+      at: v.number(),
+      by: persona,
+      kind: v.union(
+        v.literal("owner"),
+        v.literal("status"),
+        v.literal("reset"),
+      ),
+      from: v.optional(v.string()),
+      to: v.optional(v.string()),
+    }),
+  ),
+});
 export default defineSchema({
   sandboxRuns: defineTable({
     starts: v.array(v.number()),
@@ -119,6 +143,20 @@ export default defineSchema({
   })
     .index("by_org", ["org"])
     .index("by_org_subject", ["org", "subject"]),
+  // Public demo triage rooms. Enum values only, bounded history, pruned
+  // after inactivity. Never linked to team data.
+  demoRooms: defineTable({
+    room: v.string(),
+    cases: v.object({
+      coupon: demoTriage,
+      period: demoTriage,
+      clock: demoTriage,
+    }),
+    writes: v.array(v.number()),
+    updatedAt: v.number(),
+  })
+    .index("by_room", ["room"])
+    .index("by_updated", ["updatedAt"]),
   // Daytona receipts per organization and incident target key.
   teamRuns: defineTable({
     org: v.string(),

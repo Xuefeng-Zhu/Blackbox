@@ -13,11 +13,11 @@
 - **Auth:** WorkOS (team mode only)
 - **AI models:** universal-3-pro, universal-2 (optional AssemblyAI transcription), gpt-6-luna (default for optional OpenAI questions)
 - **Started:** 2026-12-19T22:33:32Z
-- **Last updated:** 2026-12-20T06:01:01Z
+- **Last updated:** 2026-12-20T06:41:22Z
 
 ## Partner evidence
 
-- **Convex:** Syncs the team queue, ownership and status history. Keeps verification results separate by incident (`convex/schema.ts`, `convex/incidents.ts`, `convex/teamCases.ts`, `convex/replays.ts`).
+- **Convex:** Syncs ownership and status changes in both the WorkOS team queue and separate guest rooms. Keeps verification results separate by incident (`convex/schema.ts`, `convex/incidents.ts`, `convex/demoTriage.ts`, `convex/replays.ts`).
 - **WorkOS:** Optional team login with organization and admin checks, disabled in the public demo (`app/page.tsx`, `app/api/session/route.ts`, `convex/permissions.ts`, `convex/auth.config.ts`).
 - **AssemblyAI:** Transcribes questions from the public microphone, browser call and team workspace (`components/TeamMode.tsx`, `app/demo/OnCall.tsx`, `convex/demoVoice.ts`, `convex/voice.ts`).
 - **Entire:** Reads local checkpoint metadata and links an imported session to a release by full commit SHA (`scripts/checkpoint.mjs`, `lib/incident.ts`, `convex/incidents.ts`).
@@ -81,9 +81,15 @@ Reproduced a controlled Sentry RangeError in Blackbox’s own time formatter. GP
 The private self-test used two reviewed lines from Git revision `815d167` and a source digest. No Entire checkpoint was available for this revision. Team imports still require a matching checkpoint.
 Unified the workspace around two reviewed test events. Verified guest case switching, per-case exports, WorkOS sign-in to Team Mode and sign-out back to Demo Mode in a local browser (`components/Workspace.tsx`, `components/DemoMode.tsx`, `components/TeamMode.tsx`).
 
-### 2026-12-20 - working tree
+### 2026-12-20 - d7de593
 Added the redacted Blackbox clock failure as the third public investigation. Each case shows its one observed event, timeline, evidence and candidate change in the same workspace (`components/DemoMode.tsx`, `lib/demoCases.ts`).
 Verified the clock guard with GPT-6 Luna and Daytona in six Node.js checks and six Next.js route checks. The Mandarin audio sample went through AssemblyAI and returned the matching shared result (`convex/daytona.ts`, `lib/voiceReplay.ts`).
 Used WorkOS locally to put two Sentry issues in the same queue. Verified separate Entire checkpoints, assignment, live updates in two tabs, reopening and a repeat import that preserved the history (`components/TeamMode.tsx`, `convex/incidents.ts`).
 Tested simultaneous claims with two simulated members. One succeeded and the stale write was rejected. Verified that outsiders could not read team records (`tests/triage.test.ts`).
 Deployed the Convex functions. A fresh production clock run passed in 7.874 seconds. The two earlier public receipts were unchanged. Guest queries returned no team incidents or members.
+
+### 2026-12-20 - working tree
+Added a public homepage with a playable incident briefing and direct links to three controlled Sentry cases (`app/home.tsx`, `components/landing/Landing.tsx`).
+Guests can try the queue as three fictional teammates or invite another visitor to a shared Convex room. The handoff report records changes to the selected case without the room link (`components/DemoTriage.tsx`, `lib/demoTriage.ts`).
+Verified claim, reassignment, mitigation, resolution and reopening in two anonymous browser tabs. A separate room kept its own owner. Resetting the demo left the Daytona receipt unchanged (`convex/demoTriage.ts`, `tests/demoTriage.test.ts`).
+Deployed the guest room functions to Convex. Two production clients observed the same handoff. Simultaneous changes produced one successful update and one conflict. Verified that a returning visitor can edit an expired room using a simulated clock.

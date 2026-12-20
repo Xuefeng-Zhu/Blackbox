@@ -1,5 +1,5 @@
 "use client";
-import { useEffect, useState } from "react";
+import { useEffect, useState, type ReactNode } from "react";
 import {
   ArrowRight,
   ArrowUpRight,
@@ -39,6 +39,21 @@ import { resultSummary, verificationKind } from "@/lib/verification";
 import { demoRepo } from "@/lib/replayTarget";
 import { repository } from "@/lib/publicRun";
 import { Timeline } from "./Panels";
+import { useQuery } from "convex/react";
+import { api } from "@/convex/_generated/api";
+import { statusLabel } from "@/lib/triage";
+import {
+  initialRoom,
+  personaName,
+  triageMarkdown,
+  type DemoTriage,
+} from "@/lib/demoTriage";
+import {
+  DemoQueue,
+  DemoTriageBar,
+  useDemoActions,
+  useDemoRoom,
+} from "./DemoTriage";
 import { Card, SandboxCard, goToEvidence, utcDate } from "./CaseKit";
 
 // BB-CLOCK voice copy. Synthetic evidence only.
@@ -80,14 +95,43 @@ export default function DemoMode({ openCases }: { openCases: () => void }) {
     period: useDemoChat(sandboxes.period.replay, true),
     clock: useDemoChat(sandboxes.clock.replay, "clock", undefined, clockScope),
   };
+  // Demo triage lives in a per-browser (or invited) room, separate from
+  // receipts and chat. Before the room exists, defaults are shown.
+  const room = useDemoRoom();
+  const remote = useQuery(
+    api.demoTriage.room,
+    room.room ? { room: room.room } : "skip",
+  );
+  const triage = remote ?? initialRoom();
+  const ready = !!room.room && remote !== undefined;
+  const actions = useDemoActions(room, triage, active);
   return (
-    <CaseView
-      key={active}
-      c={demoCases[active]}
-      sandbox={sandboxes[active]}
-      chat={chats[active]}
-      openCases={openCases}
-    />
+    <>
+      <DemoQueue
+        active={active}
+        triage={triage}
+        ready={ready}
+        room={room}
+        actions={actions}
+      />
+      <CaseView
+        key={active}
+        c={demoCases[active]}
+        sandbox={sandboxes[active]}
+        chat={chats[active]}
+        openCases={openCases}
+        triage={triage[active]}
+        toolbar={
+          <DemoTriageBar
+            caseId={active}
+            triage={triage[active]}
+            actor={room.actor}
+            ready={ready}
+            actions={actions}
+          />
+        }
+      />
+    </>
   );
 }
 
@@ -96,11 +140,15 @@ function CaseView({
   sandbox,
   chat,
   openCases,
+  triage,
+  toolbar,
 }: {
   c: DemoCase;
   sandbox: Sandbox;
   chat: Chat;
   openCases: () => void;
+  triage: DemoTriage;
+  toolbar: ReactNode;
 }) {
   const receipt = sandbox.run?.result;
   const events: Entry[] = receipt
@@ -136,9 +184,15 @@ function CaseView({
       <div className="headline">
         <div className="name">
           <h1>{c.title}</h1>
-          <span className={receipt ? "badge green" : "badge"}>
-            {receipt ? "Fix verified" : "Investigating"}
+          {/* Triage status is a team decision; Fix verified is a real receipt. */}
+          <span className="badge" title="Demo triage status">
+            {statusLabel[triage.status]} · {personaName(triage.owner)}
           </span>
+          {receipt && (
+            <span className="badge green" title="Real Daytona receipt">
+              Fix verified · Daytona
+            </span>
+          )}
         </div>
         <div className="actions">
           <button
@@ -157,7 +211,12 @@ function CaseView({
             onClick={() =>
               downloadMarkdown(
                 c.issue + "-investigation.md",
-                caseReport(c, sandbox.report, chat.turns),
+                caseReport(
+                  c,
+                  sandbox.report,
+                  chat.turns,
+                  triageMarkdown(triage),
+                ),
               )
             }
           >
@@ -181,6 +240,7 @@ function CaseView({
           {c.dateOnly ? "" : " " + c.time.slice(11, 16) + " UTC"}
         </span>
       </div>
+      {toolbar}
       <div className="grid">
         <div className="left">
           <EventChart c={c} shown={step === null || step >= errorAt} />

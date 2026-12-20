@@ -14,6 +14,8 @@ import {
 import { api } from "@/convex/_generated/api";
 import { caseIds, demoCases, readCase, type CaseId } from "@/lib/demoCases";
 import DemoMode from "./DemoMode";
+import { navigateEvent } from "@/lib/route";
+import { selectCase } from "./DemoTriage";
 import TeamMode from "./TeamMode";
 
 type Account = { signedIn: boolean; toggle: () => void };
@@ -56,8 +58,8 @@ export default function Workspace({ account }: { account?: Account }) {
     };
   }, [menu]);
   function choose(id: CaseId) {
-    history.replaceState(null, "", "#case=" + id);
-    window.dispatchEvent(new HashChangeEvent("hashchange"));
+    // Keeps a joined demo room in the fragment.
+    selectCase(id);
     setMenu(false);
     window.scrollTo(0, 0);
   }
@@ -89,7 +91,19 @@ export default function Workspace({ account }: { account?: Account }) {
     <div className="ws">
       <header>
         <nav ref={navRef}>
-          <Link href="/" className="brand" prefetch={false}>
+          <Link
+            href="/"
+            prefetch={false}
+            className="brand"
+            onClick={(e) => {
+              // Back to the landing page in place; Back returns to the case.
+              if (e.metaKey || e.ctrlKey || e.shiftKey || e.button) return;
+              e.preventDefault();
+              history.pushState(null, "", "/");
+              window.dispatchEvent(new Event(navigateEvent));
+              window.scrollTo(0, 0);
+            }}
+          >
             <svg viewBox="0 0 36 38" width="34" height="36" aria-hidden>
               <path
                 fill="#111"

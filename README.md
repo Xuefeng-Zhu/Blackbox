@@ -2,7 +2,7 @@
 
 Investigate a production error alongside the AI-assisted change that may have caused it. Blackbox separates release evidence from the results of a controlled test.
 
-[Open the workspace](https://blackbox-buildbreak.vercel.app/) to start in **Demo Mode** without signing in. Select **Incidents** to switch cases. Each chart shows the one controlled Sentry event captured for that case. The timeline shows the available evidence and any verified run.
+Visit [Blackbox](https://blackbox-buildbreak.vercel.app/) and choose **Open demo** to try the workspace without signing in. Each chart shows the one controlled Sentry event captured for that case. The timeline shows the available evidence and any verified run.
 
 | Incident | Evidence | What the sandbox checks |
 | --- | --- | --- |
@@ -12,7 +12,18 @@ Investigate a production error alongside the AI-assisted change that may have ca
 
 Use **Replay incident** to step through the timeline. **Generate and test** verifies a candidate in Daytona or reuses a verified result from the last 10 minutes. To try this by voice, choose **Try on-call → Answer** and play the English or Mandarin sample. Ask a follow-up in the investigation panel. **Export** downloads Markdown for the selected incident, including live questions. Review it before sharing.
 
-**Team sign in** opens a shared incident queue for the configured WorkOS organization. An admin can import Sentry issues. Members can claim incidents, hand them off and update their status. Signing out returns to Demo Mode.
+**Team sign in** opens a shared incident queue for the configured WorkOS organization. An admin can import Sentry issues. Members can claim incidents, hand them off and update their status. Signing out returns to the public homepage.
+
+## Try a handoff without signing in
+
+1. Open the [clock incident](https://blackbox-buildbreak.vercel.app/#case=clock). In a new demo room, Avery is on call and this incident has no owner. Choose **Assign to me**, then **Investigating**.
+2. Reassign it to **Casey**. Switch **Acting as** to Casey in a second tab, then filter by **Mine**. The two tabs keep their own roles and selected incidents.
+3. Compare the recorded evidence and verify a candidate fix. Mark the incident **Mitigated**, then **Resolved**. Open **History** to review the handoff. The incident stays open on screen even when it drops out of the active queue. **Reopen** puts it back.
+4. Use **Export** to save the selected case with its demo status, owner and recent changes. **Reset demo triage** restores the starting assignments and statuses of all three cases for everyone in the room. It leaves the sandbox receipts and questions alone.
+
+By default, tabs in one browser profile share a demo room. **Invite teammate** copies a link that lets anyone with it edit the room using fictional roles. Share it only with people you want to collaborate with. **Copy link to this case** shares just the case. **Leave room** returns a guest to their own queue. Room data contains the three cases' triage state and up to 20 recent changes per case. Questions, voice recordings and WorkOS team data are excluded. Demo roles are simulated, and status changes do not update Sentry or deploy a fix.
+
+A room returns to its starting state after three days without updates. Convex stores at most 500 demo rooms and permits up to 30 changes per room in a rolling minute. The browser stores a random room ID locally. Opening an invite does not replace it. With local storage disabled, the personal room lasts only until the next page load.
 
 ## Guided demo
 
@@ -86,7 +97,7 @@ CONVEX_AGENT_MODE=anonymous npm run dev
 
 The first run downloads the Convex local backend, writes local configuration to the ignored .env.local file and starts Next.js on [127.0.0.1:3000](http://127.0.0.1:3000). Use a fresh checkout without a previously configured Convex deployment for local-only development. Keep the process running while testing.
 
-Open the homepage and select **Incidents**. Live questions, voice and sandbox verification require their respective Convex settings. Use **Export** to save the current case.
+Open the homepage and select **Open demo**. Live questions, voice and sandbox verification require their respective Convex settings. Use **Export** to save the current case.
 
 ## Optional team workspace
 

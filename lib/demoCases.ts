@@ -335,7 +335,12 @@ function inputsMarkdown(id: CaseId) {
     .join("\n");
 }
 // Case-scoped Markdown: only this case's evidence, sandbox receipt and Q&A.
-export function caseReport(c: DemoCase, sandbox: string, turns: Turn[]) {
+export function caseReport(
+  c: DemoCase,
+  sandbox: string,
+  turns: Turn[],
+  triage = "",
+) {
   let body: string;
   if (c.id === "coupon") body = publicReport("en").trimEnd();
   else if (c.id === "clock")
@@ -384,6 +389,7 @@ export function caseReport(c: DemoCase, sandbox: string, turns: Turn[]) {
   return (
     [
       body,
+      triage,
       sandbox.trim() || "## Daytona verification\n\nNot run in this session.",
       qaMarkdown(turns),
     ]

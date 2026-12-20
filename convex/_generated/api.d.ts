@@ -12,6 +12,7 @@ import type * as callState from "../callState.js";
 import type * as daytona from "../daytona.js";
 import type * as demoAsk from "../demoAsk.js";
 import type * as demoQuota from "../demoQuota.js";
+import type * as demoTriage from "../demoTriage.js";
 import type * as demoVoice from "../demoVoice.js";
 import type * as http from "../http.js";
 import type * as incidents from "../incidents.js";
@@ -33,6 +34,7 @@ declare const fullApi: ApiFromModules<{
   daytona: typeof daytona;
   demoAsk: typeof demoAsk;
   demoQuota: typeof demoQuota;
+  demoTriage: typeof demoTriage;
   demoVoice: typeof demoVoice;
   http: typeof http;
   incidents: typeof incidents;

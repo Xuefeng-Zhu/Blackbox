@@ -1880,3 +1880,218 @@ main > .ws-empty {
     min-width: 0;
   }
 }
+/* Demo Mode queue: collapsible, full width above the incident. */
+.dq {
+  margin-top: 18px;
+  padding: 12px 16px;
+  display: grid;
+  gap: 10px;
+}
+.dq-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px 14px;
+  flex-wrap: wrap;
+}
+.dq-toggle {
+  gap: 8px;
+  min-width: 0;
+  flex-wrap: wrap;
+  justify-content: flex-start;
+  text-align: left;
+}
+.dq-toggle b {
+  font-size: 15px;
+}
+.dq-toggle svg {
+  transition: transform 0.16s;
+}
+.dq-closed {
+  transform: rotate(-90deg);
+}
+.dq-count {
+  font:
+    600 12px var(--mono),
+    monospace;
+  background: #f1f1f2;
+  border-radius: 6px;
+  padding: 1px 7px;
+}
+.dq-summary {
+  font-size: 13px;
+  color: var(--gray);
+  overflow-wrap: anywhere;
+}
+.dq-actor {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 13px;
+  color: #45464f;
+  min-width: 0;
+}
+.dq-actor select,
+.dq-tools input,
+.dq-tools select {
+  min-width: 0;
+  height: 34px;
+  border: 1px solid #cccdd4;
+  border-radius: 8px;
+  padding: 0 9px;
+  background: white;
+  font-size: 13px;
+}
+.dq-body {
+  display: grid;
+  gap: 10px;
+  min-width: 0;
+}
+.dq-tools {
+  display: grid;
+  grid-template-columns: minmax(0, 2fr) minmax(0, 1fr) minmax(0, 1fr);
+  gap: 8px;
+}
+.dq-rows {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 8px;
+}
+.dq-rows > button {
+  display: grid;
+  gap: 3px;
+  justify-items: stretch;
+  text-align: left;
+  padding: 9px 11px;
+  border: 1px solid #e3e3e7;
+  border-radius: 10px;
+  background: white;
+  min-width: 0;
+}
+.dq-rows > button[aria-selected="true"] {
+  border-color: var(--orange);
+  box-shadow: inset 0 -3px var(--orange);
+  background: #fffaf6;
+}
+.dq-rows small {
+  font:
+    500 11.5px/1.4 var(--mono),
+    monospace;
+  color: var(--gray);
+  overflow-wrap: anywhere;
+}
+.dq-foot {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px 14px;
+}
+.dq-foot .ws-note,
+.dq-body > .ws-note {
+  margin: 0;
+  overflow-wrap: anywhere;
+}
+.dq-buttons {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px 14px;
+}
+.dq-buttons .ws-link {
+  display: inline-flex;
+  gap: 4px;
+  font-size: 13px;
+}
+.dq-error {
+  margin: 0;
+}
+.dq-bar {
+  margin: 14px 0 0;
+  padding: 12px 16px;
+}
+.ws .grid {
+  margin-top: 18px;
+}
+@media (max-width: 900px) {
+  .dq-rows {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+@media (max-width: 650px) {
+  .dq {
+    padding: 10px 12px;
+  }
+  .dq-tools {
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+  }
+  .dq-tools input {
+    grid-column: 1 / -1;
+  }
+  .dq-actor {
+    flex: 1 1 100%;
+  }
+  .dq-actor select {
+    flex: 1;
+  }
+}
+/* Hard loads of /#case=… or /#…&room=…: the inline gate script marks the
+   view before first paint, so the server-rendered landing never flashes. */
+.bb-view[data-view="workspace"] > [data-landing] {
+  display: none;
+}
+.dq-invite {
+  display: grid;
+  gap: 6px;
+  padding: 10px 12px;
+  border: 1px solid #f0c9b0;
+  background: #fffaf6;
+  border-radius: 10px;
+  min-width: 0;
+}
+.dq-invite label {
+  font-size: 12.5px;
+  font-weight: 650;
+}
+.dq-invite > div {
+  display: flex;
+  gap: 10px;
+  align-items: center;
+  min-width: 0;
+}
+.dq-invite input {
+  flex: 1;
+  min-width: 0;
+  height: 34px;
+  border: 1px solid #cccdd4;
+  border-radius: 8px;
+  padding: 0 9px;
+  background: white;
+  font:
+    12px var(--mono),
+    monospace;
+}
+.dq-invite .ws-note {
+  margin: 0;
+}
+/* Condensed demo toolbar: status and owner share a row on wide screens. */
+.dq-bar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 10px 22px;
+}
+.dq-bar .tq-statuses {
+  flex: 0 1 auto;
+}
+.dq-bar .tq-owner {
+  flex: 1 1 300px;
+  justify-content: flex-end;
+}
+.dq-bar .tq-history {
+  flex: 1 1 100%;
+}
+@media (max-width: 900px) {
+  .dq-bar .tq-owner {
+    justify-content: flex-start;
+  }
+}
