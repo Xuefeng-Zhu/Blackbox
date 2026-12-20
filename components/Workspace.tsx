@@ -155,6 +155,10 @@ export default function Workspace({ account }: { account?: Account }) {
           <button className="nav" onClick={() => open("Integrations")}>
             Integrations
           </button>
+          <a className="public-replay" href="/demo">
+            <Play size={14} fill="currentColor" />
+            Public demo
+          </a>
           <button className="btn workspace" onClick={() => open("Workspace")}>
             {sample ? "Demo" : "Team"} workspace <ChevronDown size={16} />
           </button>

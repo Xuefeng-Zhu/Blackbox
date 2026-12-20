@@ -895,3 +895,23 @@ dialog input {
 .submit:disabled {
   opacity: 0.7;
 }
+
+.public-replay {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  font-weight: 600;
+  font-size: 14px;
+  color: #a83d00;
+}
+.public-replay:hover {
+  text-decoration: underline;
+}
+@media (max-width: 650px) {
+  .public-replay {
+    grid-row: 2;
+    grid-column: 3/5;
+    justify-self: end;
+    font-size: 13px;
+  }
+}

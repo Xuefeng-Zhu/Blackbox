@@ -2,7 +2,11 @@
 
 Investigate a production error alongside the AI-assisted change that may have caused it. Blackbox separates release evidence from the results of a controlled test.
 
-[Open the hosted demo](https://blackbox-buildbreak.vercel.app/). The public workspace uses synthetic data. The team workspace uses a WorkOS staging organization, a dedicated Sentry test project and a Convex cloud deployment.
+[Try the public investigation](https://blackbox-buildbreak.vercel.app/demo) without signing in. Inspect the captured coupon exception, compare the Sentry release with the [public commit](https://github.com/ffelten/orbit-billing/commit/29fe61172dd583f5adb0220c26563328f964ab38), play the original synthesized question, and inspect the recorded AssemblyAI transcript and GPT-6 Luna answers. Select an evidence citation to revisit its source. Compare three inputs and download the Markdown report.
+
+The static replay contains only reviewed test fields in `lib/publicRun.ts` and a PCM copy of the test clip in `public/demo/question.wav`. The English follow-up was recorded separately against the same incident. Two valid coupons were checked locally against the same revision. Only the rejected coupon generated a Sentry event. The replay makes no team queries or paid inference requests.
+
+[Open the workspace](https://blackbox-buildbreak.vercel.app/) for the separate synthetic checkout simulation. Live imports and open-ended questions remain restricted to the WorkOS test organization.
 
 ## Hosted demo
 

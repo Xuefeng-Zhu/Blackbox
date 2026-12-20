@@ -3,7 +3,7 @@
 - **Project:** Blackbox
 - **Event:** Build Break
 - **What it does:** Connects incident evidence to AI-assisted changes and tests a proposed payment policy against a synthetic checkout trace.
-- **Live app:** https://blackbox-buildbreak.vercel.app/
+- **Live app:** https://blackbox-buildbreak.vercel.app/demo
 - **Repo:** private
 - **Frontend:** Vercel
 - **Convex deployment:** https://terrific-fennec-195.convex.cloud
@@ -13,7 +13,7 @@
 - **Auth:** WorkOS (team mode only)
 - **AI models:** universal-3-pro, universal-2 (optional AssemblyAI transcription), gpt-6-luna (default for optional OpenAI questions)
 - **Started:** 2026-12-19T22:33:32Z
-- **Last updated:** 2026-12-19T23:48:31Z
+- **Last updated:** 2026-12-20T00:00:52Z
 
 ## Partner evidence
 
@@ -47,3 +47,7 @@ Deployed the frontend on Vercel and the backend on Convex Cloud. Verified realti
 Tested WorkOS staging sign-in, reload, logout and re-entry with secure HttpOnly session cookies (`app/api/session/route.ts`, `tests/session.test.ts`).
 Imported the controlled Sentry error on the hosted site and matched a real Entire checkpoint by full release SHA.
 Sent a synthesized question through AssemblyAI and its unchanged transcript to GPT-6 Luna. The reply counted seven files. A Chinese follow-up cited both sources and declined to infer causation.
+
+### 2026-12-20 - working tree
+Added a public replay of the hosted test with reviewed Sentry and Entire evidence, the original synthesized audio, the AssemblyAI transcript and recorded GPT-6 Luna answers (`app/demo/Replay.tsx`, `lib/publicRun.ts`).
+Visitors can follow citations, compare three coupon inputs and export a Markdown report without signing in. The replay has no access to the live team workspace or provider credentials.
