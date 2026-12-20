@@ -2,7 +2,7 @@
 import { useEffect, useRef, useState } from "react";
 import { useMutation } from "convex/react";
 import { ConvexError } from "convex/values";
-import { ChevronDown, Link2, LogOut, RotateCcw, Users } from "lucide-react";
+import { Link2, LogOut, RotateCcw, Users } from "lucide-react";
 import { api } from "@/convex/_generated/api";
 import { demoCases, readCase } from "@/lib/demoCases";
 import {
@@ -186,14 +186,16 @@ export function DemoQueue({
   ready,
   room,
   actions,
+  onPick = () => {},
 }: {
   active: DemoCaseId;
   triage: DemoRoomState;
   ready: boolean;
   room: Room;
   actions: Actions;
+  // Called after a case is chosen (closes the drawer on small screens).
+  onPick?: () => void;
 }) {
-  const [open, setOpen] = useState(true);
   const [filter, setFilter] = useState<QueueFilter>(defaultFilter);
   // The invite panel belongs to one room and case. It closes on leave, room
   // switch or case switch, so a "Copied" note always matches the link shown.
@@ -250,26 +252,10 @@ export function DemoQueue({
     invite && invite.room === room.room && invite.caseId === active
       ? location.origin + "/" + caseHash(invite.caseId, invite.room)
       : null;
-  const t = triage[active];
+  // Rendered inside the labelled queue sidebar, so no second landmark here.
   return (
-    <section className="ws-card dq" aria-label="Demo incident queue">
+    <div className="dq">
       <div className="dq-head">
-        <button
-          className="dq-toggle"
-          aria-expanded={open}
-          aria-controls="dq-body"
-          onClick={() => setOpen(!open)}
-        >
-          <ChevronDown size={17} className={open ? "" : "dq-closed"} />
-          <b>Incident queue</b>
-          <span className="dq-count">{items.length}</span>
-          {!open && (
-            <span className="dq-summary">
-              {demoCases[active].issue} · {statusLabel[t.status]} ·{" "}
-              {personaName(t.owner)}
-            </span>
-          )}
-        </button>
         <label className="dq-actor">
           <Users size={15} aria-hidden />
           <span>Acting as</span>
@@ -287,160 +273,162 @@ export function DemoQueue({
           </select>
         </label>
       </div>
-      {open && (
-        <div id="dq-body" className="dq-body">
-          <div className="dq-tools">
-            <input
-              type="search"
-              placeholder="Search cases…"
-              aria-label="Search demo cases"
-              value={filter.search}
-              onChange={(e) => setFilter({ ...filter, search: e.target.value })}
-            />
-            <select
-              aria-label="Filter by status"
-              value={filter.status}
-              onChange={(e) =>
-                setFilter({
-                  ...filter,
-                  status: e.target.value as QueueFilter["status"],
-                })
-              }
-            >
-              <option value="active">Active ({counts.active})</option>
-              <option value="all">All ({counts.all})</option>
-              {statuses.map((s) => (
-                <option key={s} value={s}>
-                  {statusLabel[s]} ({counts[s]})
-                </option>
-              ))}
-            </select>
-            <select
-              aria-label="Filter by owner"
-              value={filter.owner}
-              onChange={(e) =>
-                setFilter({
-                  ...filter,
-                  owner: e.target.value as QueueFilter["owner"],
-                })
-              }
-            >
-              <option value="all">Anyone</option>
-              <option value="mine">Mine ({counts.mine})</option>
-              <option value="unassigned">
-                Unassigned ({counts.unassigned})
+      <div className="dq-body">
+        <div className="dq-tools">
+          <input
+            type="search"
+            placeholder="Search cases…"
+            aria-label="Search demo cases"
+            value={filter.search}
+            onChange={(e) => setFilter({ ...filter, search: e.target.value })}
+          />
+          <select
+            aria-label="Filter by status"
+            value={filter.status}
+            onChange={(e) =>
+              setFilter({
+                ...filter,
+                status: e.target.value as QueueFilter["status"],
+              })
+            }
+          >
+            <option value="active">Active ({counts.active})</option>
+            <option value="all">All ({counts.all})</option>
+            {statuses.map((s) => (
+              <option key={s} value={s}>
+                {statusLabel[s]} ({counts[s]})
               </option>
-            </select>
-          </div>
-          <div className="dq-rows" role="listbox" aria-label="Demo cases">
-            {visible.map((i) => {
-              const c = demoCases[i.id as DemoCaseId];
-              return (
-                <button
-                  key={i.id}
-                  role="option"
-                  aria-selected={i.id === active}
-                  onClick={() => selectCase(i.id as DemoCaseId)}
-                >
-                  <span className="tq-row">
-                    <b>{c.title}</b>
-                    <span className={"tq-status " + i.status}>
-                      {statusLabel[i.status]}
-                    </span>
-                  </span>
-                  <small>
-                    {c.issue} · {c.error} · {i.owner?.name ?? "Unassigned"}
-                  </small>
-                </button>
-              );
-            })}
-            {!visible.length && (
-              <p className="ws-note">No demo cases match these filters.</p>
-            )}
-          </div>
-          {sel.hidden && (
-            <div className="tq-hidden" role="status">
-              <span>
-                <b>{demoCases[active].issue}</b> is outside current filters.
-              </span>
-              <button className="ws-link" onClick={() => setFilter(all)}>
-                Reset filters
-              </button>
-            </div>
-          )}
-          <div className="dq-foot">
-            <span className="ws-note">
-              {room.joined
-                ? "Shared demo room. Anyone with the link can edit demo owners and status."
-                : "Demo: switch “Acting as” to hand off a case. Same-browser tabs update live."}
-              {!room.persisted &&
-                " Browser storage is unavailable, so this room lasts until reload."}
-              {!ready && " Connecting…"}
-            </span>
-            <span className="dq-buttons">
-              {room.joined && (
-                <button
-                  className="ws-link"
-                  onClick={() => {
-                    setInvite(null);
-                    room.leave();
-                  }}
-                >
-                  <LogOut size={14} /> Leave room
-                </button>
-              )}
+            ))}
+          </select>
+          <select
+            aria-label="Filter by owner"
+            value={filter.owner}
+            onChange={(e) =>
+              setFilter({
+                ...filter,
+                owner: e.target.value as QueueFilter["owner"],
+              })
+            }
+          >
+            <option value="all">Anyone</option>
+            <option value="mine">Mine ({counts.mine})</option>
+            <option value="unassigned">Unassigned ({counts.unassigned})</option>
+          </select>
+        </div>
+        <div className="dq-rows" role="listbox" aria-label="Demo cases">
+          {visible.map((i) => {
+            const c = demoCases[i.id as DemoCaseId];
+            return (
               <button
-                className="ws-link"
-                onClick={openInvite}
-                disabled={!room.room}
-                aria-expanded={!!inviteLink}
-                aria-controls="dq-invite"
-              >
-                <Link2 size={14} /> Invite teammate
-              </button>
-              <button
-                className="ws-link"
-                disabled={!ready || actions.busy}
+                key={i.id}
+                role="option"
+                aria-selected={i.id === active}
                 onClick={() => {
-                  if (
-                    confirm(
-                      "Reset owners and status for all three demo cases? Verification results and chat stay.",
-                    )
-                  )
-                    void actions.reset();
+                  selectCase(i.id as DemoCaseId);
+                  onPick();
                 }}
               >
-                <RotateCcw size={14} /> Reset demo triage
+                <span className="tq-row">
+                  <b>{c.title}</b>
+                  <span className={"tq-status " + i.status}>
+                    {statusLabel[i.status]}
+                  </span>
+                </span>
+                <small>
+                  {c.issue} · {c.error}
+                </small>
+                <small className="ql-owner">
+                  {i.owner?.name ?? "Unassigned"}
+                </small>
               </button>
-            </span>
-          </div>
-          {inviteLink && (
-            <div id="dq-invite" className="dq-invite">
-              <label htmlFor="dq-invite-link">Invite link</label>
-              <div>
-                <input
-                  id="dq-invite-link"
-                  readOnly
-                  value={inviteLink}
-                  onFocus={(e) => e.currentTarget.select()}
-                />
-                <button className="ws-link" onClick={() => setInvite(null)}>
-                  Done
-                </button>
-              </div>
-              <p className="ws-note" role="status">
-                {invite?.copied
-                  ? "Copied. "
-                  : invite?.copied === false
-                    ? "Select the link and copy it. "
-                    : ""}
-                Anyone with this link can change owners and status in this demo
-                room. Demo data only.
-              </p>
-            </div>
+            );
+          })}
+          {!visible.length && (
+            <p className="ws-note">No demo cases match these filters.</p>
           )}
         </div>
-      )}
+        {sel.hidden && (
+          <div className="tq-hidden" role="status">
+            <span>
+              <b>{demoCases[active].issue}</b> is outside current filters.
+            </span>
+            <button className="ws-link" onClick={() => setFilter(all)}>
+              Reset filters
+            </button>
+          </div>
+        )}
+        <div className="dq-foot">
+          <span className="ws-note">
+            {room.joined
+              ? "Shared demo room. Anyone with the link can edit demo owners and status."
+              : "Demo: switch “Acting as” to hand off a case. Same-browser tabs update live."}
+            {!room.persisted &&
+              " Browser storage is unavailable, so this room lasts until reload."}
+            {!ready && " Connecting…"}
+          </span>
+          <span className="dq-buttons">
+            {room.joined && (
+              <button
+                className="ws-link"
+                onClick={() => {
+                  setInvite(null);
+                  room.leave();
+                }}
+              >
+                <LogOut size={14} /> Leave room
+              </button>
+            )}
+            <button
+              className="ws-link"
+              onClick={openInvite}
+              disabled={!room.room}
+              aria-expanded={!!inviteLink}
+              aria-controls="dq-invite"
+            >
+              <Link2 size={14} /> Invite teammate
+            </button>
+            <button
+              className="ws-link"
+              disabled={!ready || actions.busy}
+              onClick={() => {
+                if (
+                  confirm(
+                    "Reset owners and status for all three demo cases? Verification results and chat stay.",
+                  )
+                )
+                  void actions.reset();
+              }}
+            >
+              <RotateCcw size={14} /> Reset demo triage
+            </button>
+          </span>
+        </div>
+        {inviteLink && (
+          <div id="dq-invite" className="dq-invite">
+            <label htmlFor="dq-invite-link">Invite link</label>
+            <div>
+              <input
+                id="dq-invite-link"
+                readOnly
+                value={inviteLink}
+                onFocus={(e) => e.currentTarget.select()}
+              />
+              <button className="ws-link" onClick={() => setInvite(null)}>
+                Done
+              </button>
+            </div>
+            <p className="ws-note" role="status">
+              {invite?.copied
+                ? "Copied. "
+                : invite?.copied === false
+                  ? "Select the link and copy it. "
+                  : ""}
+              Anyone with this link can change owners and status in this demo
+              room. Demo data only.
+            </p>
+          </div>
+        )}
+      </div>
       {actions.error && (
         <p className="ws-alert dq-error" role="alert">
           {actions.error.text}{" "}
@@ -452,7 +440,7 @@ export function DemoQueue({
           </button>
         </p>
       )}
-    </section>
+    </div>
   );
 }
 

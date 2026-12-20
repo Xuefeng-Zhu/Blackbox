@@ -1534,38 +1534,11 @@ main > .ws-empty {
     padding: 20px;
   }
 }
-/* Team Mode: live queue beside the selected incident. */
-.tq {
-  display: grid;
-  grid-template-columns: minmax(250px, 300px) minmax(0, 1fr);
-  gap: 18px;
-  align-items: start;
-  margin-top: 20px;
-}
+/* Team Mode queue (rendered in the .ql sidebar). */
 .tq-list {
-  position: sticky;
-  top: 12px;
   display: grid;
   gap: 10px;
-  max-height: calc(100dvh - 24px);
-  overflow: hidden;
-  grid-template-rows: auto auto auto minmax(0, 1fr);
-}
-.tq-head {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-}
-.tq-head h2 {
-  font-size: 18px;
-}
-.tq-head span {
-  font:
-    600 12px var(--mono),
-    monospace;
-  background: #f1f1f2;
-  border-radius: 6px;
-  padding: 2px 8px;
+  min-width: 0;
 }
 .tq-list input,
 .tq-filters select,
@@ -1583,36 +1556,6 @@ main > .ws-empty {
   display: grid;
   grid-template-columns: 1fr 1fr;
   gap: 8px;
-}
-.tq-items {
-  display: grid;
-  gap: 6px;
-  overflow-y: auto;
-  align-content: start;
-  margin: 0 -4px;
-  padding: 2px 4px;
-}
-.tq-items > button {
-  display: grid;
-  gap: 3px;
-  justify-items: stretch;
-  text-align: left;
-  padding: 9px 11px;
-  border: 1px solid #e3e3e7;
-  border-radius: 10px;
-  background: white;
-}
-.tq-items > button[aria-selected="true"] {
-  border-color: var(--orange);
-  box-shadow: inset 3px 0 var(--orange);
-  background: #fffaf6;
-}
-.tq-items small {
-  font:
-    500 11.5px/1.4 var(--mono),
-    monospace;
-  color: var(--gray);
-  overflow-wrap: anywhere;
 }
 .tq-row {
   display: flex;
@@ -1685,6 +1628,7 @@ main > .ws-empty {
 }
 .tq-owner select {
   width: auto;
+  max-width: 100%;
   height: 34px;
 }
 .tq-history summary {
@@ -1706,19 +1650,6 @@ main > .ws-empty {
 }
 .tq-history time {
   color: var(--gray);
-}
-@media (max-width: 900px) {
-  .tq {
-    grid-template-columns: minmax(0, 1fr);
-    gap: 13px;
-  }
-  .tq-list {
-    position: static;
-    max-height: none;
-  }
-  .tq-items {
-    max-height: 260px;
-  }
 }
 .ws-link {
   display: inline;
@@ -1880,35 +1811,11 @@ main > .ws-empty {
     min-width: 0;
   }
 }
-/* Demo Mode queue: collapsible, full width above the incident. */
+/* Demo Mode queue (rendered in the .ql sidebar). */
 .dq {
-  margin-top: 18px;
-  padding: 12px 16px;
   display: grid;
   gap: 10px;
-}
-.dq-head {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 8px 14px;
-  flex-wrap: wrap;
-}
-.dq-toggle {
-  gap: 8px;
   min-width: 0;
-  flex-wrap: wrap;
-  justify-content: flex-start;
-  text-align: left;
-}
-.dq-toggle b {
-  font-size: 15px;
-}
-.dq-toggle svg {
-  transition: transform 0.16s;
-}
-.dq-closed {
-  transform: rotate(-90deg);
 }
 .dq-count {
   font:
@@ -1918,29 +1825,38 @@ main > .ws-empty {
   border-radius: 6px;
   padding: 1px 7px;
 }
-.dq-summary {
-  font-size: 13px;
-  color: var(--gray);
-  overflow-wrap: anywhere;
+.dq-head {
+  display: grid;
+  min-width: 0;
 }
+/* Persona picker: label above a full-width select, so long names fit. */
 .dq-actor {
-  display: flex;
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
   align-items: center;
-  gap: 6px;
-  font-size: 13px;
+  gap: 4px 6px;
+  font-size: 12.5px;
+  font-weight: 600;
   color: #45464f;
   min-width: 0;
+}
+.dq-actor select {
+  grid-column: 1 / -1;
 }
 .dq-actor select,
 .dq-tools input,
 .dq-tools select {
+  width: 100%;
   min-width: 0;
+  max-width: 100%;
   height: 34px;
   border: 1px solid #cccdd4;
   border-radius: 8px;
   padding: 0 9px;
   background: white;
   font-size: 13px;
+  font-weight: 400;
+  color: var(--ink);
 }
 .dq-body {
   display: grid;
@@ -1949,58 +1865,41 @@ main > .ws-empty {
 }
 .dq-tools {
   display: grid;
-  grid-template-columns: minmax(0, 2fr) minmax(0, 1fr) minmax(0, 1fr);
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
   gap: 8px;
+}
+.dq-tools input {
+  grid-column: 1 / -1;
 }
 .dq-rows {
   display: grid;
-  grid-template-columns: repeat(3, minmax(0, 1fr));
-  gap: 8px;
-}
-.dq-rows > button {
-  display: grid;
-  gap: 3px;
-  justify-items: stretch;
-  text-align: left;
-  padding: 9px 11px;
-  border: 1px solid #e3e3e7;
-  border-radius: 10px;
-  background: white;
-  min-width: 0;
-}
-.dq-rows > button[aria-selected="true"] {
-  border-color: var(--orange);
-  box-shadow: inset 0 -3px var(--orange);
-  background: #fffaf6;
-}
-.dq-rows small {
-  font:
-    500 11.5px/1.4 var(--mono),
-    monospace;
-  color: var(--gray);
-  overflow-wrap: anywhere;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 4px;
 }
 .dq-foot {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  justify-content: space-between;
-  gap: 6px 14px;
+  display: grid;
+  gap: 8px;
+  min-width: 0;
+  padding-top: 10px;
+  border-top: 1px solid var(--line);
 }
 .dq-foot .ws-note,
 .dq-body > .ws-note {
   margin: 0;
+  font-size: 12.5px;
   overflow-wrap: anywhere;
 }
 .dq-buttons {
   display: flex;
   flex-wrap: wrap;
   gap: 6px 14px;
+  min-width: 0;
 }
 .dq-buttons .ws-link {
   display: inline-flex;
   gap: 4px;
   font-size: 13px;
+  text-align: left;
 }
 .dq-error {
   margin: 0;
@@ -2011,28 +1910,6 @@ main > .ws-empty {
 }
 .ws .grid {
   margin-top: 18px;
-}
-@media (max-width: 900px) {
-  .dq-rows {
-    grid-template-columns: minmax(0, 1fr);
-  }
-}
-@media (max-width: 650px) {
-  .dq {
-    padding: 10px 12px;
-  }
-  .dq-tools {
-    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
-  }
-  .dq-tools input {
-    grid-column: 1 / -1;
-  }
-  .dq-actor {
-    flex: 1 1 100%;
-  }
-  .dq-actor select {
-    flex: 1;
-  }
 }
 /* Hard loads of /#case=… or /#…&room=…: the inline gate script marks the
    view before first paint, so the server-rendered landing never flashes. */
@@ -2142,4 +2019,266 @@ main > .ws-empty {
 .vc-roster small {
   flex-basis: 100%;
   color: var(--gray);
+}
+/* Incident queue sidebar (Demo and Team). Desktop: sticky left column with
+   its own scroll and a collapse control. The page header is not sticky, so
+   the sidebar sticks 12px below the viewport top. Below 900 px (matches
+   drawerQuery in components/QueueLayout.tsx) it becomes a slide-in drawer. */
+.ql {
+  display: grid;
+  grid-template-columns: clamp(248px, 21vw, 296px) minmax(0, 1fr);
+  gap: 20px;
+  align-items: start;
+  margin-top: 18px;
+}
+.ql.ql-collapsed {
+  grid-template-columns: 44px minmax(0, 1fr);
+}
+.ql-side {
+  position: sticky;
+  top: 12px;
+  display: flex;
+  flex-direction: column;
+  max-height: calc(100vh - 24px);
+  max-height: calc(100dvh - 24px);
+  min-width: 0;
+  border: 1px solid #dadade;
+  border-radius: 12px;
+  background: white;
+  box-shadow: 0 1px 2px #17152109;
+  overflow: hidden;
+}
+.ql-collapsed .ql-side {
+  display: none;
+}
+.ql-head {
+  display: flex;
+  flex-shrink: 0;
+  align-items: center;
+  gap: 8px;
+  padding: 8px 8px 8px 14px;
+  border-bottom: 1px solid var(--line);
+}
+.ql-head h2 {
+  margin: 0;
+  font-size: 14.5px;
+  font-weight: 700;
+  min-width: 0;
+}
+.ql-head .ql-icon {
+  margin-left: auto;
+}
+.ql-icon {
+  flex-shrink: 0;
+  width: 32px;
+  height: 32px;
+  border-radius: 8px;
+  color: #45464f;
+}
+.ql-icon:hover:not(:disabled) {
+  background: #f1f1f2;
+  color: var(--ink);
+}
+.ql-scroll {
+  flex: 1 1 auto;
+  min-height: 0;
+  overflow-y: auto;
+  padding: 12px;
+  overscroll-behavior: contain;
+}
+/* Compact rows, flat until hovered; the open one gets the orange edge. */
+.ql-side .dq-rows,
+.ql-side .tq-items {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 4px;
+  margin: 0;
+  padding: 0;
+}
+.ql-side .dq-rows > button,
+.ql-side .tq-items > button {
+  display: grid;
+  gap: 2px;
+  justify-items: stretch;
+  width: 100%;
+  min-width: 0;
+  padding: 8px 10px 8px 12px;
+  text-align: left;
+  border: 1px solid transparent;
+  border-radius: 9px;
+  background: transparent;
+}
+.ql-side .dq-rows > button:hover:not(:disabled),
+.ql-side .tq-items > button:hover:not(:disabled) {
+  background: #f6f5f3;
+  color: inherit;
+}
+.ql-side .dq-rows > button[aria-selected="true"],
+.ql-side .tq-items > button[aria-selected="true"] {
+  border-color: #f3b48f;
+  background: #fff6f0;
+  box-shadow: inset 3px 0 var(--orange);
+}
+.ql-side .tq-row {
+  min-width: 0;
+}
+.ql-side .tq-row b {
+  min-width: 0;
+  font-size: 13.5px;
+  line-height: 1.3;
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  line-clamp: 2;
+  overflow: hidden;
+}
+.ql-side .tq-row .tq-status {
+  font-size: 11px;
+  padding: 1px 7px;
+}
+.ql-side .dq-rows small,
+.ql-side .tq-items small {
+  min-width: 0;
+  font:
+    500 11.5px/1.4 var(--mono),
+    monospace;
+  color: var(--gray);
+  overflow-wrap: anywhere;
+}
+.ql-side small.ql-owner {
+  font:
+    500 12px/1.35 var(--sans),
+    sans-serif;
+  color: #45464f;
+}
+.ql-side .tq-hidden,
+.ql-side .dq-invite,
+.ql-side .tq-register {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.ql-rail {
+  position: sticky;
+  top: 12px;
+  display: grid;
+  justify-items: center;
+  gap: 8px;
+  padding: 10px 0;
+  width: 44px;
+  border: 1px solid #dadade;
+  border-radius: 12px;
+  background: white;
+  color: #45464f;
+}
+.ql-rail span {
+  writing-mode: vertical-rl;
+  transform: rotate(180deg);
+  font-size: 13px;
+  font-weight: 600;
+}
+.ql-rail b,
+.ql-trigger b {
+  font:
+    600 11.5px var(--mono),
+    monospace;
+  background: #ffe7dc;
+  color: #a83400;
+  border-radius: 6px;
+  padding: 1px 6px;
+}
+.ql-rail:hover {
+  border-color: var(--orange);
+}
+.ql-main {
+  min-width: 0;
+  container-type: inline-size;
+}
+.ql-main > .crumb:first-child,
+.ql-main > .tq-detail > .ws-head:first-child {
+  margin-top: 0;
+}
+.ql-trigger {
+  gap: 6px;
+}
+.ql-trigger + .crumb {
+  margin-top: 16px;
+}
+/* Detail keeps two columns (timeline | investigation) while it has room
+   beside the sidebar: 1280 px wide leaves about 880 px here. */
+.ql-main .grid {
+  grid-template-columns: minmax(0, 1.44fr) minmax(340px, 1fr);
+}
+.ql-main .grid > *,
+.ql-main .ws-grid > * {
+  min-width: 0;
+}
+.ql-main .verify,
+.ql-main .headline {
+  flex-wrap: wrap;
+}
+.ql-main .headline .name {
+  flex: 1 1 340px;
+  min-width: 0;
+}
+@container (max-width: 780px) {
+  .ql-main .grid,
+  .ql-main .ws-grid,
+  .ql-main .ws-empty-grid {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+@media (max-width: 900px) {
+  .ql,
+  .ql.ql-collapsed {
+    display: block;
+    margin-top: 12px;
+  }
+  /* Closed: off-canvas and hidden, so nothing in it can take focus. */
+  .ql-side,
+  .ql-collapsed .ql-side {
+    display: flex;
+    position: fixed;
+    z-index: 40;
+    top: 0;
+    bottom: 0;
+    left: 0;
+    width: min(340px, 88vw);
+    max-height: none;
+    border-width: 0 1px 0 0;
+    border-radius: 0 12px 12px 0;
+    padding-bottom: env(safe-area-inset-bottom);
+    transform: translateX(-105%);
+    visibility: hidden;
+    transition:
+      transform 0.2s ease,
+      visibility 0s linear 0.2s;
+    box-shadow: 0 12px 40px #17152133;
+  }
+  .ql-open .ql-side {
+    transform: none;
+    visibility: visible;
+    transition: transform 0.2s ease;
+  }
+  .ql-head {
+    padding-top: max(8px, env(safe-area-inset-top));
+  }
+  .ql-head .ql-icon {
+    width: 40px;
+    height: 40px;
+  }
+  .ql-scrim {
+    position: fixed;
+    inset: 0;
+    z-index: 39;
+    background: #14131555;
+  }
+  .ql-main .grid {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .ql-side,
+  .ql-open .ql-side {
+    transition: none;
+  }
 }

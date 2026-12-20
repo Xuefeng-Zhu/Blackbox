@@ -10,7 +10,9 @@ Visit [Blackbox](https://blackbox-buildbreak.vercel.app/) and choose **Open demo
 | [Subscription period](https://blackbox-buildbreak.vercel.app/#case=period) | Sentry and an Entire checkpoint | Handle an invalid date range and preserve valid billing results |
 | [Blackbox clock](https://blackbox-buildbreak.vercel.app/#case=clock) | Sentry and a reviewed Git extract | Render an em dash for an invalid timestamp in Node.js and a temporary Next.js route |
 
-Use **Replay incident** to step through the timeline. **Generate and test** verifies a candidate in Daytona or reuses a verified result from the last 10 minutes. To try this by voice, choose **Try on-call → Answer** and play the English or Mandarin sample. Ask a follow-up in the investigation panel. **Export** downloads Markdown for the selected incident, including live questions. Review it before sharing.
+Use the left sidebar to search, filter and switch incidents. Collapse it for more room to investigate. On a phone, open the incident list above the detail view and select a case to close the drawer.
+
+Use **Replay incident** to step through the timeline. **Generate and test** verifies a candidate in Daytona or reuses a verified result from the last 10 minutes. Ask a follow-up in the investigation panel. **Export** downloads Markdown for the selected incident, including live questions. Review it before sharing.
 
 **Team sign in** opens a shared incident queue for the configured WorkOS organization. An admin can import Sentry issues. Members can claim incidents, hand them off and update their status. Signing out returns to the public homepage.
 
@@ -25,9 +27,15 @@ By default, tabs in one browser profile share a demo room. **Invite teammate** c
 
 A room returns to its starting state after three days without updates. Convex stores at most 500 demo rooms and permits up to 30 changes per room in a rolling minute. The browser stores a random room ID locally. Opening an invite does not replace it. With local storage disabled, the personal room lasts only until the next page load.
 
-## Run the handoff by voice
+## Talk to the on-call agent
 
-Open the [clock incident](https://blackbox-buildbreak.vercel.app/#case=clock) and choose **Try on-call → Answer**. Record one instruction at a time. In Demo Mode you can also use synthetic speech samples without granting microphone access. Both paths go through AssemblyAI.
+Choose **Try on-call → Answer → Start live agent**. Allow microphone access, ask a question, then pause. AssemblyAI detects the end of your turn. Blackbox routes incident questions to GPT-6 Luna and speaks the response through AssemblyAI. Keep talking in the same session. To run a check, say “Reproduce the incident and verify the fix” or “请帮我复现故障，并验证修复方案”. A replay can use paid inference and a Daytona sandbox.
+
+The microphone streams to AssemblyAI during the call. Questions go to OpenAI automatically and spoken replies go to AssemblyAI for synthesis. Avoid sensitive details. Use **Mute** to pause microphone input or **End call** to disconnect. A session lasts up to two minutes. Use the separate recording option if you want to review the text of a question before submitting it.
+
+### Run the handoff by voice
+
+Open the [clock incident](https://blackbox-buildbreak.vercel.app/#case=clock) and choose **Try on-call → Answer → Try live sample**. Select the sample that assigns the incident to you. Check the preview, wait for the agent to finish speaking, then play the confirmation sample. Try a handoff to Casey in the same call. These synthetic recordings use the live audio connection without accessing your microphone.
 
 | Action | English | 中文 |
 | --- | --- | --- |
@@ -38,9 +46,9 @@ Open the [clock incident](https://blackbox-buildbreak.vercel.app/#case=clock) an
 | Resolve | Mark this incident as resolved | 标记为已解决 |
 | Reopen | Reopen this incident | 重新打开这个事件 |
 
-Check the incident, actor and proposed change. **Edit transcript** lets you correct a name or status. Choose **Record confirmation** and say **Confirm** or **确认** to apply the change, or **Cancel** or **取消** to discard it. Hands-free confirmation requires your opt-in and existing microphone permission. Without a microphone, use **Type a command** and **Confirm change** or the demo confirmation sample. Each voice confirmation counts as a separate transcription.
+Check the incident, actor and proposed change. In a live microphone session, wait for the preview to finish, then say **Confirm** or **确认** in a separate turn to apply the change, or **Cancel** or **取消** to discard it. You can also use the buttons. The single-recording option offers **Edit transcript**, **Type a command** and **Record confirmation**.
 
-Check **History** in another tab to see the saved change. If someone else has updated the incident, choose **Start over** and review the new assignment. The four English triage samples in `public/demo` use locally synthesized Kokoro speech.
+Check **History** in another tab to see the saved change. If someone else has updated the incident, dismiss the old preview and review the new assignment. The four English triage samples in `public/demo` use locally synthesized Kokoro speech.
 
 Casey is a fictional demo teammate. In Team Mode, use a name from your organization's roster. The browser assistant uses the same permissions and history as the manual controls. Only the confirmed change goes into the timeline. A status update does not run Daytona, modify a Sentry issue or deploy code.
 
@@ -70,7 +78,11 @@ To enable live questions in Demo Mode and the guided demos, set `PUBLIC_DEMO_QA=
 
 Convex counts attempts, including provider failures. The rolling limits are 5 per minute per tab ID and 12 per minute, 120 per day and 1,000 per 30 days across the deployment. The quota table contains timestamps and recent random tab IDs. Set provider spending limits separately.
 
-Public voice also requires `PUBLIC_DEMO_VOICE=enabled` and `ASSEMBLYAI_API_KEY` in Convex. Each 1–20 second clip is normalized to mono 16 kHz PCM. The server builds the WAV header and requests deletion of the temporary AssemblyAI job after processing. Live transcription has separate limits of 3 attempts per tab ID per minute and 6 per minute, 60 per day and 360 per 30 days globally. The command examples, briefing and exact-match English and Mandarin status clips in `public/demo/` were synthesized locally with Kokoro ONNX. The app selects narration by the entire result text in `app/demo/spoken.json`. Other answers and fallback playback use the device's speech synthesis service. Use HTTPS or localhost and allow microphone access when prompted.
+Public voice also requires `PUBLIC_DEMO_VOICE=enabled` and `ASSEMBLYAI_API_KEY` in Convex. Use HTTPS or localhost. The live agent follows [AssemblyAI’s voice agent architecture](https://www.assemblyai.com/solutions/voice-agents). Convex issues a streaming-only token valid for eight seconds to connect. The browser streams 16 kHz mono PCM over WebSocket to `assemblyai-stt-3-7-realtime-agent`. Convex requests spoken replies from `assemblyai-tts-1-1`. Only final turns can invoke tools. The browser never receives the AssemblyAI account key.
+
+Demo and Team use separate quotas. Each allows up to 60 session token requests and 400 speech requests per day, with rolling 30-day limits of 360 and 2,400 respectively. These limits count requests to Blackbox. [Temporary tokens](https://www.assemblyai.com/blog/voice-to-text-javascript) can open multiple streams during their brief lifetime.
+
+The separate recording path normalizes each 1–20 second clip to mono 16 kHz PCM. The server builds a WAV header and requests deletion of the temporary AssemblyAI job after processing. Public clip transcription allows 3 attempts per tab ID per minute and 6 per minute, 60 per day and 360 per 30 days globally. Recorded mode uses Kokoro clips in `public/demo/` for exact narration matches in `app/demo/spoken.json` and device speech synthesis for other responses.
 
 Deploy Convex functions separately from the frontend. Keep provider secrets in the Convex deployment settings. Configure the exact application origin for CORS and the root URL for both sign-in and sign-out redirects in WorkOS.
 

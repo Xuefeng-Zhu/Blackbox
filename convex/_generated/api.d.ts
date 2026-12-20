@@ -17,6 +17,7 @@ import type * as demoVoice from "../demoVoice.js";
 import type * as http from "../http.js";
 import type * as incidents from "../incidents.js";
 import type * as investigate from "../investigate.js";
+import type * as liveVoice from "../liveVoice.js";
 import type * as permissions from "../permissions.js";
 import type * as phone from "../phone.js";
 import type * as replays from "../replays.js";
@@ -39,6 +40,7 @@ declare const fullApi: ApiFromModules<{
   http: typeof http;
   incidents: typeof incidents;
   investigate: typeof investigate;
+  liveVoice: typeof liveVoice;
   permissions: typeof permissions;
   phone: typeof phone;
   replays: typeof replays;

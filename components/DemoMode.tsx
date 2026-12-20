@@ -39,12 +39,14 @@ import { resultSummary, verificationKind } from "@/lib/verification";
 import { demoRepo } from "@/lib/replayTarget";
 import { repository } from "@/lib/publicRun";
 import { Timeline } from "./Panels";
+import QueueLayout from "./QueueLayout";
 import VoiceHints from "./VoiceHints";
 import { confirmLike, parseTriage, type VoiceTriage } from "@/lib/voiceTriage";
 import { useMutation, useQuery } from "convex/react";
 import { api } from "@/convex/_generated/api";
 import { statusLabel } from "@/lib/triage";
 import {
+  demoCaseIds,
   initialRoom,
   personaName,
   personas,
@@ -151,15 +153,24 @@ export default function DemoMode({ openCases }: { openCases: () => void }) {
           },
         }
       : null;
+  // The queue lives in the left sidebar (drawer on small screens). Detail
+  // stays mounted when the sidebar collapses; switching cases remounts it,
+  // which ends any live agent session for the previous case.
   return (
-    <>
-      <DemoQueue
-        active={active}
-        triage={triage}
-        ready={ready}
-        room={room}
-        actions={actions}
-      />
+    <QueueLayout
+      label="Incidents"
+      count={demoCaseIds.length}
+      sidebar={(pick) => (
+        <DemoQueue
+          active={active}
+          triage={triage}
+          ready={ready}
+          room={room}
+          actions={actions}
+          onPick={pick}
+        />
+      )}
+    >
       <CaseView
         key={active}
         c={demoCases[active]}
@@ -178,7 +189,7 @@ export default function DemoMode({ openCases }: { openCases: () => void }) {
           />
         }
       />
-    </>
+    </QueueLayout>
   );
 }
 

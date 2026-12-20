@@ -93,6 +93,15 @@ const demoTriage = v.object({
     }),
   ),
 });
+// Separate bounded ledgers: public Q&A (no field), clip transcription,
+// live agent sessions and agent speech, with Team kept apart from guests.
+export const quotaService = v.union(
+  v.literal("voice"),
+  v.literal("live"),
+  v.literal("tts"),
+  v.literal("live-team"),
+  v.literal("tts-team"),
+);
 export default defineSchema({
   sandboxRuns: defineTable({
     starts: v.array(v.number()),
@@ -113,7 +122,7 @@ export default defineSchema({
     answer: v.optional(v.string()),
   }).index("by_sid", ["sid"]),
   demoQuota: defineTable({
-    service: v.optional(v.literal("voice")),
+    service: v.optional(quotaService),
     timestamps: v.array(v.number()),
     recent: v.array(v.object({ time: v.number(), visitor: v.string() })),
   }),

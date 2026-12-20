@@ -30,6 +30,7 @@ import {
 import { verificationReport } from "@/lib/verification";
 import { Luna, useDemoChat } from "@/app/demo/Luna";
 import { Chart } from "./Panels";
+import QueueLayout from "./QueueLayout";
 import VoiceHints from "./VoiceHints";
 import type { VoiceTriage } from "@/lib/voiceTriage";
 import {
@@ -154,116 +155,127 @@ function TeamQueue({
     );
   const d = team?.data;
   return (
-    <div className="tq">
-      <aside className="ws-card tq-list" aria-label="Team incident queue">
-        <div className="tq-head">
-          <h2>Team incidents</h2>
-          <span>{items.length}</span>
-        </div>
-        {registration === "failed" && (
-          <p className="tq-register" role="status">
-            Teammate registration failed, so you can&apos;t be assigned yet.{" "}
-            <button
-              className="ws-link"
-              onClick={() => {
-                setRegistration(null);
-                register();
-              }}
+    // Live queue in the left sidebar (drawer on small screens). The pinned
+    // selection and the detail stay mounted when the sidebar collapses.
+    <QueueLayout
+      label="Team incidents"
+      count={items.length}
+      sidebar={(pick) => (
+        // Inside the labelled sidebar, so this needs no landmark of its own.
+        <div className="tq-list">
+          {registration === "failed" && (
+            <p className="tq-register" role="status">
+              Teammate registration failed, so you can&apos;t be assigned yet.{" "}
+              <button
+                className="ws-link"
+                onClick={() => {
+                  setRegistration(null);
+                  register();
+                }}
+              >
+                Retry
+              </button>
+            </p>
+          )}
+          <input
+            type="search"
+            placeholder="Search ID, title, owner…"
+            aria-label="Search incidents"
+            value={filter.search}
+            onChange={(e) => setFilter({ ...filter, search: e.target.value })}
+          />
+          <div className="tq-filters">
+            <select
+              aria-label="Filter by status"
+              value={filter.status}
+              onChange={(e) =>
+                setFilter({
+                  ...filter,
+                  status: e.target.value as QueueFilter["status"],
+                })
+              }
             >
-              Retry
-            </button>
-          </p>
-        )}
-        <input
-          type="search"
-          placeholder="Search ID, title, owner…"
-          aria-label="Search incidents"
-          value={filter.search}
-          onChange={(e) => setFilter({ ...filter, search: e.target.value })}
-        />
-        <div className="tq-filters">
-          <select
-            aria-label="Filter by status"
-            value={filter.status}
-            onChange={(e) =>
-              setFilter({
-                ...filter,
-                status: e.target.value as QueueFilter["status"],
-              })
-            }
-          >
-            <option value="active">Active ({counts.active})</option>
-            <option value="all">All statuses ({counts.all})</option>
-            {statuses.map((s) => (
-              <option key={s} value={s}>
-                {statusLabel[s]} ({counts[s]})
+              <option value="active">Active ({counts.active})</option>
+              <option value="all">All statuses ({counts.all})</option>
+              {statuses.map((s) => (
+                <option key={s} value={s}>
+                  {statusLabel[s]} ({counts[s]})
+                </option>
+              ))}
+            </select>
+            <select
+              aria-label="Filter by owner"
+              value={filter.owner}
+              onChange={(e) =>
+                setFilter({
+                  ...filter,
+                  owner: e.target.value as QueueFilter["owner"],
+                })
+              }
+            >
+              <option value="all">Anyone</option>
+              <option value="mine">Mine ({counts.mine})</option>
+              <option value="unassigned">
+                Unassigned ({counts.unassigned})
               </option>
-            ))}
-          </select>
-          <select
-            aria-label="Filter by owner"
-            value={filter.owner}
-            onChange={(e) =>
-              setFilter({
-                ...filter,
-                owner: e.target.value as QueueFilter["owner"],
-              })
-            }
-          >
-            <option value="all">Anyone</option>
-            <option value="mine">Mine ({counts.mine})</option>
-            <option value="unassigned">Unassigned ({counts.unassigned})</option>
-          </select>
-        </div>
-        {sel.hidden ? (
-          <div className="tq-hidden" role="status">
-            <span>
-              <b>{current}</b> is outside current filters.
-            </span>
-            <button className="ws-link" onClick={() => setFilter(all)}>
-              Show all
-            </button>
+            </select>
           </div>
-        ) : (
-          filtered && (
-            <div className="tq-hidden">
+          {sel.hidden ? (
+            <div className="tq-hidden" role="status">
               <span>
-                Showing {visible.length} of {items.length}
+                <b>{current}</b> is outside current filters.
               </span>
               <button className="ws-link" onClick={() => setFilter(all)}>
                 Show all
               </button>
             </div>
-          )
-        )}
-        <div className="tq-items" role="listbox" aria-label="Incidents">
-          {visible.map((i) => (
-            <button
-              key={i.id}
-              role="option"
-              aria-selected={i.id === current}
-              onClick={() => setSelected(i.id)}
-            >
-              <span className="tq-row">
-                <b>{i.title}</b>
-                <span className={"tq-status " + i.status}>
-                  {statusLabel[i.status]}
+          ) : (
+            filtered && (
+              <div className="tq-hidden">
+                <span>
+                  Showing {visible.length} of {items.length}
                 </span>
-              </span>
-              <small>
-                {i.id} · {i.environment} ·{" "}
-                {i.owner ? i.owner.name : "Unassigned"}
-              </small>
-            </button>
-          ))}
-          {!items.length && (
-            <p className="ws-note">No imported incidents yet.</p>
+                <button className="ws-link" onClick={() => setFilter(all)}>
+                  Show all
+                </button>
+              </div>
+            )
           )}
-          {!!items.length && !visible.length && (
-            <p className="ws-note">No incidents match these filters.</p>
-          )}
+          <div className="tq-items" role="listbox" aria-label="Incidents">
+            {visible.map((i) => (
+              <button
+                key={i.id}
+                role="option"
+                aria-selected={i.id === current}
+                onClick={() => {
+                  setSelected(i.id);
+                  pick();
+                }}
+              >
+                <span className="tq-row">
+                  <b>{i.title}</b>
+                  <span className={"tq-status " + i.status}>
+                    {statusLabel[i.status]}
+                  </span>
+                </span>
+                <small>
+                  {i.id} · {i.environment}
+                </small>
+                <small className="ql-owner">
+                  {i.owner ? i.owner.name : "Unassigned"}
+                </small>
+              </button>
+            ))}
+            {!items.length && (
+              <p className="ws-note">No imported incidents yet.</p>
+            )}
+            {!!items.length && !visible.length && (
+              <p className="ws-note">No incidents match these filters.</p>
+            )}
+          </div>
         </div>
-      </aside>
+      )}
+    >
       <div className="tq-detail">
         {sel.missing ? (
           <Empty
@@ -291,7 +303,8 @@ function TeamQueue({
           />
         ) : d ? (
           <>
-            <TriageBar team={team} members={members ?? []} />
+            {/* Keyed so an error from the previous incident never shows here. */}
+            <TriageBar key={d.id} team={team} members={members ?? []} />
             <TeamCase
               key={JSON.stringify([
                 d.id,
@@ -325,7 +338,7 @@ function TeamQueue({
           </div>
         )}
       </div>
-    </div>
+    </QueueLayout>
   );
 }
 

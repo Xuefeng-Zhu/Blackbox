@@ -169,6 +169,8 @@ export function useDemoChat(
   return {
     period,
     scope,
+    // Per-tab fairness hint for public quotas, also used by the live agent.
+    visitorId: () => (visitor.current ||= crypto.randomUUID()),
     draft,
     setDraft,
     turns,

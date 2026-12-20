@@ -30,6 +30,7 @@ import {
   type VoiceTriage,
 } from "@/lib/voiceTriage";
 import VoiceHints from "@/components/VoiceHints";
+import { LiveAgent } from "./LiveAgent";
 
 type Chat = ReturnType<typeof useDemoChat>;
 type Source = "mic" | "sample" | "typed";
@@ -125,6 +126,11 @@ export function OnCall({
   const [applyError, setApplyError] = useState("");
   const [result, setResult] = useState("");
   const [handsFree, setHandsFree] = useState(false);
+  // Workspace calls lead with the live agent; the recorded flow stays as a
+  // secondary option. Legacy guided pages (no triage prop) are unchanged.
+  const liveFirst = call && triage !== undefined;
+  const [recorded, setRecorded] = useState(false);
+  const [liveActive, setLiveActive] = useState(false);
   useEffect(() => {
     live.current = triage;
     handsFreeRef.current = handsFree;
@@ -481,6 +487,15 @@ export function OnCall({
     speak(reply.text);
   }
   const ready = phase === "idle" || phase === "answered" || phase === "applied";
+  // Before the live agent starts (or the user switches back to it): no
+  // recorded capture, hands-free listen or other audio keeps running.
+  function stopRecorded() {
+    quiet();
+    auto.current++;
+    session.current?.cancel();
+    session.current = null;
+    document.querySelectorAll("audio").forEach((a) => a.pause());
+  }
   const stale = !!preview && triage?.key !== preview.key;
   return (
     <dialog
@@ -495,7 +510,8 @@ export function OnCall({
           {call ? "BLACKBOX · BROWSER CALL" : "ASSEMBLYAI · VOICE"}
         </b>
         <button
-          aria-label={call ? "End call" : "Close voice input"}
+          aria-label={call ? "End call and close" : "Close voice input"}
+          title={call ? "End call and close" : "Close voice input"}
           onClick={close}
         >
           {call ? <PhoneOff size={19} /> : <X size={19} />}
@@ -537,7 +553,42 @@ export function OnCall({
             {call ? "On-call investigation" : "Ask by voice"}
           </h2>
           <div className={styles.body} aria-live="polite">
-            {call && ready && (
+            {liveFirst && !recorded && (
+              <>
+                {triage ? (
+                  <LiveAgent
+                    chat={chat}
+                    triage={triage}
+                    mode={triage.mode}
+                    samples={triage.samples}
+                    stopOther={stopRecorded}
+                    onActive={setLiveActive}
+                  />
+                ) : (
+                  <p>The live agent starts once this incident has loaded.</p>
+                )}
+                {!liveActive && (
+                  <button
+                    className={styles.link}
+                    onClick={() => setRecorded(true)}
+                  >
+                    Prefer recording one question at a time?
+                  </button>
+                )}
+              </>
+            )}
+            {liveFirst && recorded && ready && !preview && (
+              <button
+                className={styles.link}
+                onClick={() => {
+                  stopRecorded();
+                  setRecorded(false);
+                }}
+              >
+                Back to the live agent
+              </button>
+            )}
+            {(!liveFirst || recorded) && call && ready && (
               <div className={styles.brief}>
                 <b>
                   {answer
@@ -571,13 +622,13 @@ export function OnCall({
                 )}
               </div>
             )}
-            {phase === "applied" && (
+            {(!liveFirst || recorded) && phase === "applied" && (
               <div className={styles.brief} role="status">
                 <b>Triage · Saved</b>
                 <p>{result}</p>
               </div>
             )}
-            {ready && (
+            {(!liveFirst || recorded) && ready && (
               <>
                 <p>
                   AssemblyAI transcribes up to 20 seconds.{" "}
