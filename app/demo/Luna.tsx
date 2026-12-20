@@ -1,0 +1,232 @@
+"use client";
+
+import { useRef, useState } from "react";
+import {
+  ArrowUp,
+  ChevronDown,
+  ChevronUp,
+  LoaderCircle,
+  Sparkles,
+  Trash2,
+} from "lucide-react";
+import { ConvexHttpClient } from "convex/browser";
+import { ConvexError } from "convex/values";
+import { api } from "@/convex/_generated/api";
+
+const url = process.env.NEXT_PUBLIC_CONVEX_URL;
+const citations: Record<string, number> = {
+  "[Sentry]": 0,
+  "[Entire]": 1,
+  "[AssemblyAI]": 2,
+  "[Inputs]": 4,
+};
+
+export function EvidenceText({
+  text,
+  go,
+}: {
+  text: string;
+  go: (n: number) => void;
+}) {
+  return text
+    .split(/(\[(?:Sentry|Entire|Inputs|AssemblyAI)\]|`[^`]+`|\*\*[^*]+\*\*)/)
+    .map((part, i) => {
+      if (Object.hasOwn(citations, part))
+        return (
+          <button className="cite" key={i} onClick={() => go(citations[part])}>
+            {part}
+          </button>
+        );
+      if (part.startsWith("`")) return <code key={i}>{part.slice(1, -1)}</code>;
+      if (part.startsWith("**"))
+        return <strong key={i}>{part.slice(2, -2)}</strong>;
+      return part;
+    });
+}
+
+type Turn = { question: string; text: string; model: string };
+
+export function useDemoChat() {
+  const [draft, setDraft] = useState("");
+  const [turns, setTurns] = useState<Turn[]>([]);
+  const [pending, setPending] = useState("");
+  const [failure, setFailure] = useState("");
+  const [expanded, setExpanded] = useState(false);
+  const visitor = useRef("");
+  const active = useRef<symbol | null>(null);
+  function clear() {
+    active.current = null;
+    setTurns([]);
+    setFailure("");
+    setDraft("");
+    setPending("");
+    setExpanded(false);
+  }
+  async function ask(value: string) {
+    const question = value.trim();
+    if (!question || active.current) return false;
+    const request = Symbol();
+    active.current = request;
+    setExpanded(true);
+    setFailure("");
+    setPending(question);
+    requestAnimationFrame(() =>
+      document.getElementById("luna-qa")?.scrollIntoView({ block: "start" }),
+    );
+    try {
+      if (!url)
+        throw new ConvexError(
+          "Live questions are unavailable. You can still review the recorded findings.",
+        );
+      visitor.current ||= crypto.randomUUID();
+      const reply = await new ConvexHttpClient(url, { logger: false }).action(
+        api.demoAsk.ask,
+        {
+          visitor: visitor.current,
+          question,
+          previousQuestion: turns.at(-1)?.question,
+        },
+      );
+      if (active.current !== request) return false;
+      setTurns((previous) => [...previous.slice(-7), { question, ...reply }]);
+      if (question === draft.trim()) setDraft("");
+      return true;
+    } catch (error) {
+      if (active.current === request) {
+        setFailure(
+          error instanceof ConvexError && typeof error.data === "string"
+            ? error.data
+            : "Live answer unavailable. Try again or explore the recorded findings.",
+        );
+        if (!draft) setDraft(question);
+      }
+      return false;
+    } finally {
+      if (active.current === request) {
+        active.current = null;
+        setPending("");
+      }
+    }
+  }
+  return {
+    draft,
+    setDraft,
+    turns,
+    pending,
+    failure,
+    expanded,
+    setExpanded,
+    clear,
+    ask,
+  };
+}
+
+export function Luna({
+  chat,
+  go,
+}: {
+  chat: ReturnType<typeof useDemoChat>;
+  go: (n: number) => void;
+}) {
+  const { turns, pending, expanded, draft, failure } = chat;
+  const [focused, setFocused] = useState(false);
+  const last = turns.at(-1);
+  const hasActivity = !!(pending || last || failure);
+  function exchange(turn: Turn) {
+    return (
+      <div className="exchange">
+        <strong dir="auto">{turn.question}</strong>
+        <div dir="auto" className="live-response">
+          <EvidenceText text={turn.text} go={go} />
+        </div>
+        <small>Live answer · OpenAI · {turn.model}</small>
+      </div>
+    );
+  }
+  return (
+    <div
+      id="luna-qa"
+      className="luna"
+      role="region"
+      aria-label="Live incident questions"
+    >
+      <form
+        onSubmit={(ev) => {
+          ev.preventDefault();
+          void chat.ask(draft);
+        }}
+      >
+        <label htmlFor="public-question">
+          <Sparkles size={18} />
+          <span>GPT-6 Luna</span>
+        </label>
+        <input
+          id="public-question"
+          aria-label="Ask about this incident"
+          aria-describedby="luna-notice"
+          placeholder={
+            last ? "Ask a follow-up…" : "Ask anything about this incident…"
+          }
+          autoComplete="off"
+          maxLength={500}
+          value={draft}
+          readOnly={!!pending}
+          onFocus={() => setFocused(true)}
+          onBlur={() => setFocused(false)}
+          onChange={(ev) => chat.setDraft(ev.target.value)}
+        />
+        <button
+          className="btn primary"
+          type="submit"
+          disabled={!!pending || !draft.trim()}
+          aria-label="Ask GPT-6 Luna live"
+        >
+          {pending ? <LoaderCircle className="spin" /> : <ArrowUp />}
+          <span>{pending ? "Asking…" : "Ask Luna"}</span>
+        </button>
+      </form>
+      <div className="luna-meta">
+        <span id="luna-notice">
+          {focused || draft || hasActivity
+            ? "OpenAI receives this question and the previous one. Omit private details."
+            : "Live Q&A on the public test data. No sign-in needed."}
+        </span>
+        {(focused || draft) && <span>{draft.length}/500</span>}
+        {hasActivity && (
+          <button
+            type="button"
+            aria-expanded={expanded}
+            onClick={() => chat.setExpanded(!expanded)}
+          >
+            {expanded ? "Hide" : "Show"} Q&A{" "}
+            {expanded ? <ChevronUp size={14} /> : <ChevronDown size={14} />}
+          </button>
+        )}
+      </div>
+      {expanded && hasActivity && (
+        <div className="conversation">
+          {turns.length > 1 && (
+            <details key={turns.length}>
+              <summary>Earlier questions ({turns.length - 1})</summary>
+              {turns.slice(0, -1).map((turn, i) => (
+                <div key={i}>{exchange(turn)}</div>
+              ))}
+            </details>
+          )}
+          <div aria-live="polite" aria-atomic="true">
+            {last && exchange(last)}
+            {pending && (
+              <p className="waiting">Checking the evidence for “{pending}”</p>
+            )}
+            {failure && <p role="alert">{failure}</p>}
+          </div>
+          {!pending && (
+            <button className="clear-qa" onClick={chat.clear}>
+              <Trash2 size={14} /> Clear Q&A
+            </button>
+          )}
+        </div>
+      )}
+    </div>
+  );
+}

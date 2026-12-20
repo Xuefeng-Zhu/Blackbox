@@ -605,3 +605,176 @@
     font-size: 12px;
   }
 }
+
+.luna {
+  margin-top: 19px;
+  scroll-margin-top: 18px;
+  overflow-wrap: anywhere;
+}
+.luna form,
+.luna label,
+.luna-meta,
+.voice-options {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+.luna form {
+  background: white;
+  border: 1px solid #c9c9cd;
+  padding: 7px 7px 7px 17px;
+  border-radius: 12px;
+  box-shadow: 0 2px 6px #1111;
+}
+.luna form:focus-within {
+  border-color: #ea712c;
+  box-shadow: 0 0 0 3px #f962131a;
+}
+.luna label {
+  gap: 8px;
+  padding-right: 16px;
+  border-right: 1px solid var(--line);
+  font-size: 14px;
+  font-weight: 650;
+}
+.luna label svg {
+  color: #d34d00;
+}
+.luna input {
+  min-width: 0;
+  flex: 1;
+  padding: 6px 0 6px 4px;
+  outline: 0;
+  background: transparent;
+  font-size: 16px;
+}
+.luna input::placeholder {
+  color: #76767f;
+}
+.luna .btn.primary:disabled {
+  opacity: 0.72;
+}
+.luna-meta {
+  font-size: 12px;
+  color: var(--gray);
+  padding: 7px 3px 0;
+  align-items: baseline;
+  min-height: 26px;
+}
+.luna-meta span:first-child {
+  margin-right: auto;
+}
+.luna-meta button,
+.luna-meta span + span {
+  white-space: nowrap;
+}
+.luna-meta button,
+.voice-options button {
+  color: #993803;
+  font-weight: 600;
+}
+.luna-meta button {
+  gap: 3px;
+}
+.luna + .desk {
+  margin-top: 16px;
+}
+.luna .conversation {
+  background: #fff;
+  margin-top: 9px;
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  padding: 18px 22px;
+  line-height: 1.6;
+}
+.luna details {
+  margin-bottom: 14px;
+  border-bottom: 1px solid var(--line);
+  padding-bottom: 13px;
+}
+.luna summary,
+.luna .clear-qa,
+.voice-options {
+  font-size: 13px;
+  cursor: pointer;
+  color: var(--gray);
+}
+.luna details .exchange,
+.luna .clear-qa {
+  margin-top: 12px;
+}
+.luna .live-response {
+  white-space: pre-wrap;
+  margin: 8px 0;
+  max-width: 92ch;
+}
+.luna .exchange small {
+  display: block;
+  color: #246043;
+  font:
+    500 12px var(--mono),
+    monospace;
+}
+.luna p[role="alert"] {
+  color: #9b3200;
+}
+.luna .waiting,
+.luna p[role="alert"] {
+  margin-top: 10px;
+}
+.luna .spin {
+  animation: luna-wait 1.2s linear infinite;
+}
+@keyframes luna-wait {
+  to {
+    transform: rotate(360deg);
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .luna .spin {
+    animation: none;
+  }
+}
+.voice-options {
+  margin-top: 10px;
+  flex-wrap: wrap;
+}
+.voice-options button:hover {
+  text-decoration: underline;
+}
+@media (max-width: 650px) {
+  .luna {
+    margin-top: 13px;
+  }
+  .luna label span,
+  .luna .btn span {
+    display: none;
+  }
+  .luna form {
+    padding: 6px 6px 6px 11px;
+    gap: 6px;
+  }
+  .luna label {
+    padding: 0 4px 0 0;
+    border: 0;
+  }
+  .luna .btn.primary {
+    padding: 0;
+    width: 38px;
+  }
+  .luna-meta {
+    font-size: 11px;
+    gap: 6px;
+    flex-wrap: wrap;
+  }
+  .luna .conversation {
+    padding: 14px;
+  }
+  .luna-meta span:first-child {
+    flex: 1;
+    min-width: 160px;
+  }
+  .luna input::placeholder {
+    font-size: 13px;
+  }
+}

@@ -4,13 +4,19 @@ Investigate a production error alongside the AI-assisted change that may have ca
 
 [Try the public investigation](https://blackbox-buildbreak.vercel.app/demo) without signing in. Inspect the captured coupon exception, compare the Sentry release with the [public commit](https://github.com/ffelten/orbit-billing/commit/29fe61172dd583f5adb0220c26563328f964ab38), play the original synthesized question, and inspect the recorded AssemblyAI transcript and GPT-6 Luna answers. Select an evidence citation to revisit its source. Compare three inputs and download the Markdown report.
 
-The static replay contains only reviewed test fields in `lib/publicRun.ts` and a PCM copy of the test clip in `public/demo/question.wav`. The English follow-up was recorded separately against the same incident. Two valid coupons were checked locally against the same revision. Only the rejected coupon generated a Sentry event. The replay makes no team queries or paid inference requests.
+Ask GPT-6 Luna a live question from any step. Try “Which coupon saved more, and does that prove the error was fixed?” You can also send the original transcript for a new answer. The report contains the recorded answers and excludes your conversation.
 
-[Open the workspace](https://blackbox-buildbreak.vercel.app/) for the separate synthetic checkout simulation. Live imports and open-ended questions remain restricted to the WorkOS test organization.
+The replay uses reviewed test fields in `lib/publicRun.ts` and a PCM copy of the test clip in `public/demo/question.wav`. The English follow-up was recorded separately against the same incident. Two valid coupons were checked locally against the same revision. Only the rejected coupon generated a Sentry event. The public action cannot query team incidents. Only an explicit live question triggers paid inference.
+
+[Open the workspace](https://blackbox-buildbreak.vercel.app/) for the separate synthetic checkout simulation. Live imports and questions about private incidents require membership in the WorkOS test organization.
 
 ## Hosted demo
 
-Vercel builds the frontend from `main`. Only the production build for this project's verified Vercel domain gets the public browser settings in `next.config.ts`. The hosted demo uses WorkOS PKCE and a same-origin Next.js route. Secure, HttpOnly session cookies keep the refresh token out of JavaScript. Convex validates the access token and checks team roles. Use only test data with this staging organization.
+Vercel builds the frontend from `main`. Only the production build for this project's verified Vercel domain gets the public browser settings in `next.config.ts`. The team workspace uses WorkOS PKCE and a same-origin Next.js route. Secure, HttpOnly session cookies keep the refresh token out of JavaScript. Convex validates the access token and checks team roles. Use only test data with this staging organization.
+
+To enable live questions on `/demo`, set `PUBLIC_DEMO_QA=enabled` and `OPENAI_API_KEY` on the Convex deployment. Remove the flag to disable public inference while keeping recorded answers available. The action sends the reviewed evidence, the question (up to 500 characters) and the previous question to OpenAI with `store: false`. Avoid entering private details. The page keeps up to eight exchanges in memory until cleared or reloaded.
+
+Convex counts attempts, including provider failures. The rolling limits are 5 per minute per tab ID and 12 per minute, 120 per day and 1,000 per 30 days across the deployment. The quota table contains timestamps and recent random tab IDs. Set provider spending limits separately.
 
 Deploy Convex functions separately from the frontend. Keep provider secrets in the Convex deployment settings. Configure the exact application origin for CORS and the root URL for both sign-in and sign-out redirects in WorkOS.
 

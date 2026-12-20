@@ -21,6 +21,10 @@ export const incident = v.object({
   evidence: v.optional(evidence),
 });
 export default defineSchema({
+  demoQuota: defineTable({
+    timestamps: v.array(v.number()),
+    recent: v.array(v.object({ time: v.number(), visitor: v.string() })),
+  }),
   trials: defineTable({ room: v.string(), verified: v.boolean() }).index(
     "by_room",
     ["room"],

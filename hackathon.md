@@ -13,7 +13,7 @@
 - **Auth:** WorkOS (team mode only)
 - **AI models:** universal-3-pro, universal-2 (optional AssemblyAI transcription), gpt-6-luna (default for optional OpenAI questions)
 - **Started:** 2026-12-19T22:33:32Z
-- **Last updated:** 2026-12-20T00:00:52Z
+- **Last updated:** 2026-12-20T00:08:55Z
 
 ## Partner evidence
 
@@ -48,6 +48,10 @@ Tested WorkOS staging sign-in, reload, logout and re-entry with secure HttpOnly 
 Imported the controlled Sentry error on the hosted site and matched a real Entire checkpoint by full release SHA.
 Sent a synthesized question through AssemblyAI and its unchanged transcript to GPT-6 Luna. The reply counted seven files. A Chinese follow-up cited both sources and declined to infer causation.
 
-### 2026-12-20 - working tree
+### 2026-12-20 - 1adfa79
 Added a public replay of the hosted test with reviewed Sentry and Entire evidence, the original synthesized audio, the AssemblyAI transcript and recorded GPT-6 Luna answers (`app/demo/Replay.tsx`, `lib/publicRun.ts`).
 Visitors can follow citations, compare three coupon inputs and export a Markdown report without signing in. The replay has no access to the live team workspace or provider credentials.
+
+### 2026-12-20 - working tree
+Added live GPT-6 Luna questions to every step of the public replay (`app/demo/Luna.tsx`, `convex/demoAsk.ts`). A Convex mutation limits anonymous requests across all visitors (`convex/demoQuota.ts`).
+Verified a signed-out Chinese question and follow-up locally. Luna calculated a 120-cent difference, cited the comparison inputs and explained why the two successful runs could not prove a fix.

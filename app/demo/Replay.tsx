@@ -30,6 +30,7 @@ import {
   model,
   publicReport,
 } from "@/lib/publicRun";
+import { Luna, EvidenceText, useDemoChat } from "./Luna";
 import waveform from "./waveform.json";
 
 const steps = [
@@ -41,27 +42,6 @@ const steps = [
 ];
 const sha = checkpoint.commit;
 const matched = matches(event.release, sha);
-
-function EvidenceText({ text, go }: { text: string; go: (n: number) => void }) {
-  return text
-    .split(/(\[Sentry\]|\[Entire\]|`[^`]+`|\*\*[^*]+\*\*)/)
-    .map((part, i) => {
-      if (part === "[Sentry]" || part === "[Entire]")
-        return (
-          <button
-            className="cite"
-            key={i}
-            onClick={() => go(part === "[Sentry]" ? 0 : 1)}
-          >
-            {part}
-          </button>
-        );
-      if (part.startsWith("`")) return <code key={i}>{part.slice(1, -1)}</code>;
-      if (part.startsWith("**"))
-        return <strong key={i}>{part.slice(2, -2)}</strong>;
-      return part;
-    });
-}
 
 function Player({ reveal }: { reveal: () => void }) {
   const audio = useRef<HTMLAudioElement>(null);
@@ -116,6 +96,8 @@ function Player({ reveal }: { reveal: () => void }) {
 }
 
 export default function Replay() {
+  const chat = useDemoChat();
+  const [askedVoice, setAskedVoice] = useState(false);
   const [step, setStep] = useState(0);
   const [visited, setVisited] = useState<number[]>([0]);
   const [transcript, setTranscript] = useState(false);
@@ -135,6 +117,7 @@ export default function Replay() {
   }
   const selected = controls[test];
   const go = (n: number) => {
+    chat.setExpanded(false);
     setVisited((v) => (v.includes(n) ? v : [...v, n]));
     setStep(n);
     requestAnimationFrame(() => {
@@ -143,6 +126,8 @@ export default function Replay() {
     });
   };
   function reset() {
+    chat.clear();
+    setAskedVoice(false);
     setVisited([0]);
     setTranscript(false);
     setAnswered(false);
@@ -164,7 +149,7 @@ export default function Replay() {
   }
   const last = step === steps.length - 1;
   const next =
-    step === 2 && !answered
+    step === 2 && !answered && !askedVoice
       ? transcript
         ? "Ask GPT-6 Luna"
         : "Show transcript"
@@ -194,9 +179,9 @@ export default function Replay() {
           </button>
         </div>
         <p className="intro">
-          Replay a real test run, from the first error to a voice investigation.
-          No login or live API calls.
+          Replay the captured investigation or ask GPT-6 Luna your own question.
         </p>
+        <Luna chat={chat} go={go} />
         <div className="desk">
           <aside aria-label="Investigation steps">
             <div className="rail-title">
@@ -378,6 +363,21 @@ export default function Replay() {
                       <div className="bubble">
                         <small>AssemblyAI · Transcript</small>
                         <strong>{voice.transcript}</strong>
+                        <div className="voice-options">
+                          {!answered && (
+                            <button onClick={() => revealVoice(true)}>
+                              Show recorded answer
+                            </button>
+                          )}
+                          {(answered || askedVoice) && (
+                            <button
+                              disabled={!!chat.pending}
+                              onClick={() => void chat.ask(voice.transcript)}
+                            >
+                              Ask Luna live
+                            </button>
+                          )}
+                        </div>
                       </div>
                     )}
                     {answered && (
@@ -413,9 +413,9 @@ export default function Replay() {
                     </div>
                   </div>
                   <p className="small">
-                    Select a citation to inspect the source. Luna received the
-                    error title and checkpoint metadata. The source excerpt was
-                    added for this replay.
+                    Select a citation to inspect the source. The recorded
+                    follow-up used the error title and checkpoint metadata. The
+                    source excerpt was added for this replay.
                   </p>
                 </>
               )}
@@ -477,9 +477,20 @@ export default function Replay() {
               )}
               <button
                 className="btn primary"
+                disabled={
+                  !!chat.pending &&
+                  step === 2 &&
+                  transcript &&
+                  !answered &&
+                  !askedVoice
+                }
                 onClick={() => {
                   if (last) download();
-                  else if (step === 2 && !answered) revealVoice(transcript);
+                  else if (step === 2 && !transcript) revealVoice(false);
+                  else if (step === 2 && !answered && !askedVoice)
+                    void chat.ask(voice.transcript).then((ok) => {
+                      if (ok) setAskedVoice(true);
+                    });
                   else go(step + 1);
                 }}
               >

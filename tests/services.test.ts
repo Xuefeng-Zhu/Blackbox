@@ -166,3 +166,119 @@ describe("in-memory Convex plus simulated HTTP providers", () => {
     expect(modelInput("Why?", demo)).not.toContain("Simulation");
   });
 });
+
+describe("public demo questions", () => {
+  const request = {
+    visitor: "82df1291-f36c-4074-8b9d-fdc6191a08be",
+    question: "What is the error?",
+  };
+  const success = () =>
+    Response.json({
+      object: "response",
+      status: "completed",
+      model: "gpt-6-luna",
+      output: [
+        {
+          type: "message",
+          role: "assistant",
+          content: [
+            { type: "output_text", text: "UnknownCouponError [Sentry]" },
+          ],
+        },
+      ],
+    });
+  beforeEach(() => {
+    vi.stubEnv("PUBLIC_DEMO_QA", "enabled");
+  });
+  test("any guest can ask Luna about the fixed case, without reading team data or sending identity", async () => {
+    const { t } = setup();
+    fetchStub.mockImplementation(success);
+    const answer = await t.action(api.demoAsk.ask, {
+      ...request,
+      previousQuestion: "Email me at example@example.com",
+    });
+    expect(answer.model).toBe("gpt-6-luna");
+    expect(answer.text).toContain("[Sentry]");
+    const [url, options] = fetchStub.mock.calls[0];
+    expect(url).toBe("https://api.openai.com/v1/responses");
+    const body = JSON.parse(options.body);
+    expect(body).toMatchObject({
+      model: "gpt-6-luna",
+      store: false,
+      max_output_tokens: 640,
+    });
+    expect(body.input).not.toContain(request.visitor);
+    expect(body.input).not.toContain("example@example.com");
+    const { evidence } = JSON.parse(body.input);
+    expect(evidence.Sentry.issue).toBe("BLACKBOX-TEST-1");
+    expect(evidence.Entire.files).toHaveLength(7);
+    expect(evidence.Inputs.results[1].resultCents).toBe(1080);
+    expect(evidence.AssemblyAI.transcript).toContain("How many files");
+    const ledger = await t.run((ctx) => ctx.db.query("demoQuota").collect());
+    expect(JSON.stringify(ledger)).not.toContain(request.question);
+    expect(await t.query(api.incidents.team, {})).toBeNull();
+  });
+  test("disabled, invalid and oversized requests fail before billing", async () => {
+    const { t } = setup();
+    for (const change of [
+      { question: " " },
+      { question: "x".repeat(501) },
+      { visitor: "bad" },
+      { previousQuestion: "x".repeat(501) },
+    ]) {
+      await expect(
+        t.action(api.demoAsk.ask, { ...request, ...change }),
+      ).rejects.toThrow();
+    }
+    vi.stubEnv("PUBLIC_DEMO_QA", "disabled");
+    await expect(t.action(api.demoAsk.ask, request)).rejects.toThrow(
+      /unavailable/,
+    );
+    expect(fetchStub).not.toHaveBeenCalled();
+  });
+  test("throttles one tab and caps the global minute regardless of tab IDs", async () => {
+    const { t } = setup();
+    fetchStub.mockImplementation(success);
+    for (let i = 0; i < 5; i++) await t.action(api.demoAsk.ask, request);
+    await expect(t.action(api.demoAsk.ask, request)).rejects.toThrow(/minute/);
+    for (let i = 0; i < 7; i++)
+      await t.action(api.demoAsk.ask, {
+        ...request,
+        visitor: crypto.randomUUID(),
+      });
+    await expect(
+      t.action(api.demoAsk.ask, { ...request, visitor: crypto.randomUUID() }),
+    ).rejects.toThrow(/minute/);
+    expect(fetchStub).toHaveBeenCalledTimes(12);
+  });
+  test("rejects daily and monthly overages, ages out attempts and hides provider diagnostics", async () => {
+    const { t } = setup();
+    const day = 86400000;
+    const id = await t.run((ctx) =>
+      ctx.db.insert("demoQuota", {
+        timestamps: Array(120).fill(Date.now()),
+        recent: [],
+      }),
+    );
+    await expect(t.action(api.demoAsk.ask, request)).rejects.toThrow(/limit/);
+    await t.run((ctx) =>
+      ctx.db.patch(id, { timestamps: Array(1000).fill(Date.now() - day * 2) }),
+    );
+    await expect(t.action(api.demoAsk.ask, request)).rejects.toThrow(/limit/);
+    expect(fetchStub).not.toHaveBeenCalled();
+    await t.run((ctx) =>
+      ctx.db.patch(id, { timestamps: Array(1000).fill(Date.now() - day * 31) }),
+    );
+    fetchStub.mockImplementation(() =>
+      Response.json(
+        { error: { message: "private diagnostic" } },
+        { status: 429 },
+      ),
+    );
+    await expect(t.action(api.demoAsk.ask, request)).rejects.toThrow(
+      /Luna could not answer/,
+    );
+    expect(fetchStub).toHaveBeenCalledTimes(1);
+    expect((await t.run((ctx) => ctx.db.get(id)))?.timestamps).toHaveLength(1);
+  });
+});
