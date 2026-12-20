@@ -7,6 +7,13 @@ import {
 } from "./publicRun";
 import { examples } from "./replayTarget";
 import { matches } from "./incident";
+import {
+  caseVolume,
+  demoVolume,
+  repeatSentence,
+  volumeMarkdown,
+  type VolumeData,
+} from "./demoVolume";
 
 // The three public incidents. Coupon and period are reviewed Sentry test
 // events linked to public Entire checkpoints. BB-CLOCK is Blackbox's own
@@ -55,23 +62,30 @@ export type DemoCase = {
   timeline: Entry[];
 };
 const p = examples.period;
-const hms = (iso: string) => iso.slice(11, 19);
+// Appends the later controlled repeats, when loaded, to incident text.
+const repeats = (id: CaseId, text: string) =>
+  [text, repeatSentence(caseVolume(id))].filter(Boolean).join(" ");
 export const demoCases: Record<CaseId, DemoCase> = {
   coupon: {
     id: "coupon",
     label: "Coupon lookup",
     issue: event.issue,
     title: "Unknown coupon at checkout",
-    summary:
-      "A controlled checkout sent an unrecognized coupon to Orbit Billing. Sentry captured one exception.",
+    summary: repeats(
+      "coupon",
+      "A controlled checkout sent an unrecognized coupon to Orbit Billing. Sentry captured the original exception.",
+    ),
     finding:
       "apply_coupon raised UnknownCouponError at line 23 because the code was missing from the coupon table. The recorded tests expected that exception, so checkout never handled it.",
     evidence: [
-      "Sentry captured one `UnknownCouponError` for `" +
-        event.coupon +
-        "` in `" +
-        event.environment +
-        "`.",
+      repeats(
+        "coupon",
+        "Sentry captured the original `UnknownCouponError` for `" +
+          event.coupon +
+          "` in `" +
+          event.environment +
+          "`.",
+      ),
       "Release `orbit-billing@" +
         checkpoint.commit.slice(0, 8) +
         "` matches Entire checkpoint `" +
@@ -109,7 +123,7 @@ export const demoCases: Record<CaseId, DemoCase> = {
     timeline: [
       {
         kind: "agent",
-        time: hms(checkpoint.created),
+        time: checkpoint.created,
         title: "Entire checkpoint " + checkpoint.id,
         summary:
           checkpoint.agent + " changed " + checkpoint.files.length + " files.",
@@ -128,17 +142,19 @@ export const demoCases: Record<CaseId, DemoCase> = {
       },
       {
         kind: "error",
-        time: hms(event.time),
-        title: "Sentry event",
+        time: event.time,
+        title: "Sentry event · original",
         summary: event.error,
-        detail:
-          "Dec 19, 2026 · One controlled event in " +
-          event.environment +
-          " at " +
-          event.frame +
-          ":" +
-          event.line +
-          ".",
+        detail: repeats(
+          "coupon",
+          "Dec 19, 2026 · The original controlled event in " +
+            event.environment +
+            " at " +
+            event.frame +
+            ":" +
+            event.line +
+            ".",
+        ),
       },
     ],
   },
@@ -152,11 +168,14 @@ export const demoCases: Record<CaseId, DemoCase> = {
     finding:
       "prorated_amount_cents raised ValueError at line 33 because the billing period was shorter than one whole day. A caller-side check can reject it before any charge is calculated.",
     evidence: [
-      "Sentry captured one `ValueError` in `" +
-        p.environment +
-        "` at `proration.py` line " +
-        p.line +
-        ".",
+      repeats(
+        "period",
+        "Sentry captured the original `ValueError` in `" +
+          p.environment +
+          "` at `proration.py` line " +
+          p.line +
+          ".",
+      ),
       "Release matches Entire checkpoint `" +
         p.checkpoint +
         "` at commit `" +
@@ -197,17 +216,19 @@ export const demoCases: Record<CaseId, DemoCase> = {
       },
       {
         kind: "error",
-        time: hms(p.time),
-        title: "Sentry event",
+        time: p.time,
+        title: "Sentry event · original",
         summary: p.error,
-        detail:
-          "Dec 20, 2026 · One controlled event in " +
-          p.environment +
-          " at " +
-          p.frame +
-          ":" +
-          p.line +
-          ".",
+        detail: repeats(
+          "period",
+          "Dec 20, 2026 · The original controlled event in " +
+            p.environment +
+            " at " +
+            p.frame +
+            ":" +
+            p.line +
+            ".",
+        ),
       },
     ],
   },
@@ -216,12 +237,17 @@ export const demoCases: Record<CaseId, DemoCase> = {
     label: "Clock display",
     issue: "BB-CLOCK",
     title: "Clock display RangeError",
-    summary:
-      "A controlled test passed an out-of-range timestamp to Blackbox's own clock display. Sentry captured one RangeError.",
+    summary: repeats(
+      "clock",
+      "A controlled test passed an out-of-range timestamp to Blackbox's own clock display. Sentry captured the original RangeError.",
+    ),
     finding:
       "clock raised RangeError at display.ts:205 because it formats any timestamp without checking that the date is valid. A display guard can render a dash instead.",
     evidence: [
-      "Sentry captured one `RangeError` (`Invalid time value`) in a controlled test on Dec 20, 2026.",
+      repeats(
+        "clock",
+        "Sentry captured the original `RangeError` (`Invalid time value`) in a controlled test on Dec 20, 2026.",
+      ),
       "`clock` at `display.ts:205` formats the time with no validity check. The source is a reviewed Git extract.",
       "No Entire checkpoint exists for this case, so no agent change is attributed.",
     ],
@@ -255,10 +281,12 @@ export const demoCases: Record<CaseId, DemoCase> = {
       {
         kind: "error",
         time: "Dec 20",
-        title: "Sentry event",
+        title: "Sentry event · original",
         summary: "RangeError",
-        detail:
-          "Dec 20, 2026 · One controlled event in Blackbox at display.ts:205. Only the date is public.",
+        detail: repeats(
+          "clock",
+          "Dec 20, 2026 · The original controlled event in Blackbox at display.ts:205. Only the date is public.",
+        ),
       },
     ],
   },
@@ -340,6 +368,7 @@ export function caseReport(
   sandbox: string,
   turns: Turn[],
   triage = "",
+  volume: VolumeData = demoVolume,
 ) {
   let body: string;
   if (c.id === "coupon") body = publicReport("en").trimEnd();
@@ -389,6 +418,7 @@ export function caseReport(
   return (
     [
       body,
+      volumeMarkdown(c, caseVolume(c.id, volume), c.id === "coupon"),
       triage,
       sandbox.trim() || "## Daytona verification\n\nNot run in this session.",
       qaMarkdown(turns),

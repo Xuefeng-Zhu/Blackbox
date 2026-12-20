@@ -168,6 +168,51 @@ type TimelineEntry = {
   detail: string;
   kind: keyof typeof icons;
 };
+const shortDate = (iso: string) =>
+  new Date(iso).toLocaleDateString("en-US", {
+    timeZone: "UTC",
+    month: "short",
+    day: "numeric",
+  });
+// Entry time as the evidence gives it: a full UTC timestamp (short date plus
+// clock, so entries on different days read in order), a public date only, a
+// bare UTC clock time, or "—" when no source records when it happened
+// (never a made-up time).
+function EntryTime({ time }: { time: string }) {
+  const parsed = Number.isFinite(Date.parse(time));
+  if (parsed && /^\d{4}-\d\d-\d\dT\d\d:\d\d/.test(time))
+    return (
+      <time className="bb-entry-time stamp" dateTime={time}>
+        <span>{shortDate(time)}</span>
+        <span className="bb-entry-sep" aria-hidden>
+          {" · "}
+        </span>
+        <span>{clock(time)} UTC</span>
+      </time>
+    );
+  if (parsed && /^\d{4}-\d\d-\d\d$/.test(time))
+    return (
+      <time className="bb-entry-time" dateTime={time}>
+        {shortDate(time)}
+      </time>
+    );
+  if (/^\d\d:\d\d(:\d\d)?$/.test(time))
+    return (
+      <time className="bb-entry-time" dateTime={time}>
+        {time} UTC
+      </time>
+    );
+  if (!time.trim() || time === "—")
+    return (
+      <span
+        className="bb-entry-time missing"
+        title="No source records when this happened"
+      >
+        Time unknown
+      </span>
+    );
+  return <span className="bb-entry-time">{time}</span>;
+}
 export function Timeline({
   events,
   step,
@@ -180,7 +225,7 @@ export function Timeline({
     <PanelCard
       title="Incident timeline"
       label="Incident timeline"
-      className="flex flex-1 flex-col pb-1.5"
+      className="pb-1.5"
       aside={
         step !== null && (
           <span aria-live="polite">
@@ -207,20 +252,20 @@ export function Timeline({
             >
               <CollapsibleTrigger className="bb-entry-button">
                 <span className={cn("bb-tile", tiles[e.kind])}>
-                  <Icon size={21} aria-hidden />
+                  <Icon size={20} aria-hidden />
                 </span>
-                <time>
-                  {e.time}
-                  {/^\d\d:\d\d/.test(e.time) ? " UTC" : ""}
-                </time>
+                <EntryTime time={e.time} />
                 <span className="bb-entry-text">
                   <b>{e.title}</b>
                   <span>{e.summary}</span>
                 </span>
                 <ChevronDown
-                  size={17}
+                  size={16}
                   aria-hidden
-                  className={cn("transition-transform", open && "rotate-180")}
+                  className={cn(
+                    "bb-entry-chevron transition-transform",
+                    open && "rotate-180",
+                  )}
                 />
               </CollapsibleTrigger>
               <CollapsibleContent className="bb-entry-detail">

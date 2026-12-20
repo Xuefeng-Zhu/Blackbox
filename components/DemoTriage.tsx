@@ -2,7 +2,7 @@
 import { useEffect, useRef, useState } from "react";
 import { useMutation } from "convex/react";
 import { ConvexError } from "convex/values";
-import { Link2, LogOut, RotateCcw, Users } from "lucide-react";
+import { Link2, LogOut, Users } from "lucide-react";
 import { Alert, AlertDescription } from "@/components/ui/alert";
 import {
   AlertDialog,
@@ -13,7 +13,6 @@ import {
   AlertDialogFooter,
   AlertDialogHeader,
   AlertDialogTitle,
-  AlertDialogTrigger,
 } from "@/components/ui/alert-dialog";
 import { Button } from "@/components/ui/button";
 import { Field, FieldDescription, FieldLabel } from "@/components/ui/field";
@@ -154,13 +153,14 @@ export function useDemoActions(
   async function run(
     task: (target: string) => Promise<unknown>,
     caseId?: DemoCaseId,
-  ) {
+  ): Promise<boolean> {
     const target = room.room;
-    if (!target) return;
+    if (!target) return false;
     setBusy(true);
     setError(null);
     try {
       await task(target);
+      return true;
     } catch (e) {
       setError({
         text:
@@ -174,6 +174,7 @@ export function useDemoActions(
           else setError(null);
         },
       });
+      return false;
     } finally {
       setBusy(false);
     }
@@ -205,11 +206,80 @@ export function useDemoActions(
         caseId,
       );
     },
-    reset: () =>
-      run((target) => reset({ room: target, actor: latest.current.actor })),
+    // Resets all three cases in `expected`, the room the confirmation was
+    // opened for. Nothing happens if the open room has changed since.
+    async reset(expected: string): Promise<"done" | "failed" | "stale"> {
+      if (
+        !expected ||
+        latest.current.room !== expected ||
+        room.room !== expected
+      )
+        return "stale";
+      const ok = await run((target) =>
+        reset({ room: target, actor: latest.current.actor }),
+      );
+      return ok ? "done" : "failed";
+    },
   };
 }
 type Actions = ReturnType<typeof useDemoActions>;
+// What Demo Mode shares with the workspace menu for "Reset demo". `room` is
+// the room shown now; `reset` only acts on the room it is given.
+export type DemoMenu = {
+  room: string | null;
+  ready: boolean;
+  busy: boolean;
+  reset: Actions["reset"];
+};
+export type ResetResult = Awaited<ReturnType<Actions["reset"]>>;
+// Confirmation for "Reset demo" in the workspace menu. `room` is the room the
+// dialog was opened for; it closes if the open room changes. Focus returns
+// to the menu button, since the menu item is gone.
+export function DemoResetDialog({
+  room,
+  menu,
+  onClose,
+  onResult,
+  returnFocus,
+}: {
+  room: string | null;
+  menu: DemoMenu | null;
+  onClose: () => void;
+  onResult: (result: ResetResult) => void;
+  returnFocus: () => void;
+}) {
+  const open = !!room && room === menu?.room;
+  return (
+    <AlertDialog open={open} onOpenChange={(v) => !v && onClose()}>
+      <AlertDialogContent
+        onCloseAutoFocus={(e) => {
+          e.preventDefault();
+          returnFocus();
+        }}
+      >
+        <AlertDialogHeader>
+          <AlertDialogTitle>Reset demo triage?</AlertDialogTitle>
+          <AlertDialogDescription>
+            Reset owners and status for all three demo cases? Verification
+            results and chat stay.
+          </AlertDialogDescription>
+        </AlertDialogHeader>
+        <AlertDialogFooter>
+          <AlertDialogCancel>Cancel</AlertDialogCancel>
+          <AlertDialogAction
+            disabled={!menu?.ready || menu.busy}
+            onClick={() => {
+              if (!room || !menu) return;
+              void menu.reset(room).then(onResult);
+            }}
+          >
+            Reset demo triage
+          </AlertDialogAction>
+        </AlertDialogFooter>
+      </AlertDialogContent>
+    </AlertDialog>
+  );
+}
 // Queue filters and the invite panel for the demo sidebar. Held by the
 // parent so the sidebar (desktop column or mobile sheet) can unmount freely.
 export function useDemoQueue(room: Room, active: DemoCaseId) {
@@ -409,34 +479,6 @@ export function DemoQueue({
           >
             <Link2 size={14} data-icon="inline-start" /> Invite teammate
           </Button>
-          <AlertDialog>
-            <AlertDialogTrigger asChild>
-              <Button
-                variant="link"
-                size="inline"
-                className="text-[13px]"
-                disabled={!ready || actions.busy}
-              >
-                <RotateCcw size={14} data-icon="inline-start" /> Reset demo
-                triage
-              </Button>
-            </AlertDialogTrigger>
-            <AlertDialogContent>
-              <AlertDialogHeader>
-                <AlertDialogTitle>Reset demo triage?</AlertDialogTitle>
-                <AlertDialogDescription>
-                  Reset owners and status for all three demo cases? Verification
-                  results and chat stay.
-                </AlertDialogDescription>
-              </AlertDialogHeader>
-              <AlertDialogFooter>
-                <AlertDialogCancel>Cancel</AlertDialogCancel>
-                <AlertDialogAction onClick={() => void actions.reset()}>
-                  Reset demo triage
-                </AlertDialogAction>
-              </AlertDialogFooter>
-            </AlertDialogContent>
-          </AlertDialog>
         </div>
       </div>
       {inviteLink && (

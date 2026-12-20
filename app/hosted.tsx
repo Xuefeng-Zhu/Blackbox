@@ -75,16 +75,23 @@ export function useHostedAuth() {
   };
 }
 
+// Asks /api/session for the WorkOS URL, then leaves the page. Login returns
+// to "/?code=…", which opens the Team workspace.
+async function redirect(action: "login" | "logout") {
+  try {
+    const { url } = await session(action);
+    if (url) window.location.assign(url);
+  } catch {
+    window.alert("WorkOS is unavailable. Please try again.");
+  }
+}
+// Landing "Sign in": the same hosted login the workspace uses.
+export const hostedSignIn = () => redirect("login");
 export function HostedWorkspace() {
   const { isAuthenticated, isLoading } = useConvexAuth();
   async function toggle() {
     if (isLoading) return;
-    try {
-      const { url } = await session(isAuthenticated ? "logout" : "login");
-      if (url) window.location.assign(url);
-    } catch {
-      window.alert("WorkOS is unavailable. Please try again.");
-    }
+    await redirect(isAuthenticated ? "logout" : "login");
   }
   return (
     <Workspace

@@ -1,5 +1,11 @@
 "use client";
-import { useEffect, useState, type ReactNode } from "react";
+import {
+  useCallback,
+  useEffect,
+  useRef,
+  useState,
+  type ReactNode,
+} from "react";
 import {
   ArrowRight,
   ArrowUpRight,
@@ -39,14 +45,22 @@ import {
   type DemoCase,
   type Entry,
 } from "@/lib/demoCases";
-import { clock } from "@/lib/incident";
 import { replayPhrase } from "@/lib/voiceReplay";
 import { resultSummary, verificationKind } from "@/lib/verification";
 import { demoRepo } from "@/lib/replayTarget";
 import { repository } from "@/lib/publicRun";
-import { PanelCard, Timeline } from "./Panels";
-import QueueLayout from "./QueueLayout";
+import { Timeline } from "./Panels";
+import QueueLayout, { useQueueReveal } from "./QueueLayout";
+import { CaseLinkStatus, CopyLinkButton, useCaseLink } from "./CaseLink";
 import VoiceHints from "./VoiceHints";
+import DemoVolume from "./DemoVolume";
+import {
+  caseVolume,
+  dayLabel,
+  relative,
+  volumeBrief,
+  volumeStats,
+} from "@/lib/demoVolume";
 import { confirmLike, parseTriage, type VoiceTriage } from "@/lib/voiceTriage";
 import { useMutation, useQuery } from "convex/react";
 import { api } from "@/convex/_generated/api";
@@ -66,31 +80,24 @@ import {
   useDemoActions,
   useDemoQueue,
   useDemoRoom,
+  type DemoMenu,
 } from "./DemoTriage";
-import {
-  EvidenceCard,
-  MetaRow,
-  SandboxCard,
-  goToEvidence,
-  utcDate,
-} from "./CaseKit";
+import { EvidenceCard, MetaRow, goToEvidence, utcDate } from "./CaseKit";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
+import {
+  Collapsible,
+  CollapsibleContent,
+  CollapsibleTrigger,
+} from "@/components/ui/collapsible";
 import {
   InputGroup,
   InputGroupAddon,
   InputGroupButton,
   InputGroupInput,
 } from "@/components/ui/input-group";
-import {
-  Table,
-  TableBody,
-  TableCell,
-  TableHead,
-  TableRow,
-} from "@/components/ui/table";
-import { cn } from "@/lib/utils";
+import { InputsCard, VerificationCard } from "./Verification";
 
 // BB-CLOCK voice copy. Synthetic evidence only.
 const clockScope: ChatScope = {
@@ -110,7 +117,12 @@ type Chat = ReturnType<typeof useDemoChat>;
 
 // Demo Mode with the three public cases. Each case owns its chat and Daytona
 // state, so switching never mixes questions, receipts or exports.
-export default function DemoMode({ openCases }: { openCases: () => void }) {
+export default function DemoMode({
+  onMenu,
+}: {
+  // Receives what the workspace menu needs for "Reset demo".
+  onMenu?: (menu: DemoMenu | null) => void;
+}) {
   const [active, setActive] = useState<CaseId>("coupon");
   useEffect(() => {
     const sync = () => setActive(readCase(location.hash));
@@ -141,6 +153,20 @@ export default function DemoMode({ openCases }: { openCases: () => void }) {
   const triage = remote ?? initialRoom();
   const ready = !!room.room && remote !== undefined;
   const actions = useDemoActions(room, triage, active);
+  // The workspace menu gets a stable reset that always uses the latest
+  // actions; it resets only the room its confirmation was opened for.
+  const latestReset = useRef(actions.reset);
+  useEffect(() => {
+    latestReset.current = actions.reset;
+  });
+  const reset = useCallback(
+    (target: string) => latestReset.current(target),
+    [],
+  );
+  useEffect(() => {
+    onMenu?.({ room: room.room, ready, busy: actions.busy, reset });
+  }, [onMenu, room.room, ready, actions.busy, reset]);
+  useEffect(() => () => onMenu?.(null), [onMenu]);
   // Queue filters and invite live here, so the sidebar can unmount (mobile
   // sheet) without losing them.
   const queue = useDemoQueue(room, active);
@@ -210,7 +236,6 @@ export default function DemoMode({ openCases }: { openCases: () => void }) {
         c={demoCases[active]}
         sandbox={sandboxes[active]}
         chat={chats[active]}
-        openCases={openCases}
         triage={triage[active]}
         voice={voice}
         toolbar={
@@ -231,7 +256,6 @@ function CaseView({
   c,
   sandbox,
   chat,
-  openCases,
   triage,
   toolbar,
   voice,
@@ -239,7 +263,6 @@ function CaseView({
   c: DemoCase;
   sandbox: Sandbox;
   chat: Chat;
-  openCases: () => void;
   triage: DemoTriage;
   toolbar: ReactNode;
   voice?: VoiceTriage | null;
@@ -250,7 +273,7 @@ function CaseView({
         ...c.timeline,
         {
           kind: "verify",
-          time: clock(receipt.finishedAt),
+          time: new Date(receipt.finishedAt).toISOString(),
           title: "Daytona verification",
           summary: verificationKind(receipt).summary,
           detail:
@@ -268,24 +291,31 @@ function CaseView({
     return () => clearTimeout(timer);
   }, [step, events.length]);
   const errorAt = c.timeline.findIndex((e) => e.kind === "error");
+  // "Incidents" shows and focuses the real sidebar (or opens the sheet).
+  const showQueue = useQueueReveal();
+  const link = useCaseLink(c.id);
   return (
     <>
       <nav aria-label="Breadcrumb" className="bb-crumb">
         <Button
           variant="link"
           size="inline"
-          className="font-normal text-foreground/75"
-          onClick={openCases}
+          className="bb-crumb-parent font-normal text-foreground/75"
+          onClick={showQueue}
         >
           Incidents
         </Button>
-        <span aria-hidden>/</span>
+        {/* <= 900 px the sheet trigger above replaces "Incidents /". */}
+        <span aria-hidden className="bb-crumb-parent">
+          /
+        </span>
         {c.issue}
       </nav>
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div className="flex min-w-0 flex-[1_1_340px] flex-wrap items-center gap-x-4 gap-y-2 max-[1100px]:gap-2">
           <h1 className="bb-title">{c.title}</h1>
-          {/* Triage status is a team decision; Fix verified is a real receipt. */}
+          {/* Triage status is a team decision; the sandbox badge is a real
+              receipt. Nothing is deployed, so it never says "fixed". */}
           <Badge
             variant="brand"
             className="rounded-[7px] px-2.5 py-1 text-sm font-[540] max-[650px]:text-xs"
@@ -297,13 +327,15 @@ function CaseView({
             <Badge
               variant="success"
               className="rounded-[7px] px-2.5 py-1 text-sm font-[540] max-[650px]:text-xs"
-              title="Real Daytona receipt"
+              title="Daytona · No change deployed"
             >
-              Fix verified · Daytona
+              Sandbox checks passed
+              <span className="sr-only"> · Daytona · No change deployed</span>
             </Badge>
           )}
         </div>
-        <div className="flex gap-3 max-[650px]:w-full max-[650px]:[&>*]:flex-1 max-[650px]:[&>*]:px-2.5">
+        {/* Wraps instead of overflowing, down to 320 px. */}
+        <div className="flex flex-wrap gap-3 max-[650px]:w-full max-[650px]:gap-2 max-[650px]:[&>*]:flex-[1_1_auto] max-[650px]:[&>*]:px-2.5">
           <Button
             className="px-5"
             onClick={() => setStep(step === null ? 0 : null)}
@@ -336,8 +368,10 @@ function CaseView({
             <Upload data-icon="inline-start" aria-hidden />
             Export
           </Button>
+          <CopyLinkButton link={link} />
         </div>
       </div>
+      <CaseLinkStatus link={link} />
       <MetaRow
         className="mb-0 mt-4 max-[650px]:mt-3.5"
         items={[
@@ -363,74 +397,10 @@ function CaseView({
     </>
   );
 }
-// One real event. No synthetic buckets: a single marker at its UTC time, or
-// centered on the date when only the date is public.
+// Real Sentry volume: the original event and the later controlled repeats.
+// Bars and counts stay hidden until the replay reaches the error step.
 function EventChart({ c, shown }: { c: DemoCase; shown: boolean }) {
-  const [hover, setHover] = useState(false);
-  const d = new Date(c.time);
-  const at = c.dateOnly
-    ? 50
-    : ((d.getUTCHours() * 3600 + d.getUTCMinutes() * 60 + d.getUTCSeconds()) /
-        86400) *
-      100;
-  const when = c.dateOnly ? utcDate(c.time) : c.time.slice(11, 19) + " UTC";
-  return (
-    <PanelCard
-      title="Error volume"
-      label="Error volume"
-      className="bb-chart"
-      aside={
-        <>
-          Total <b>{shown ? 1 : 0}</b> event
-        </>
-      }
-    >
-      <div className="bb-plot">
-        <div className="bb-units">Events</div>
-        {[0, 1].map((n) => (
-          <div key={n} className="bb-tick" style={{ bottom: n * 100 + "%" }}>
-            <span>{n}</span>
-          </div>
-        ))}
-        <div
-          className="bb-event"
-          style={{ left: at + "%" }}
-          onMouseEnter={() => setHover(true)}
-          onMouseLeave={() => setHover(false)}
-          role="img"
-          aria-label={"1 event · " + when}
-        >
-          <i style={{ height: shown ? "100%" : 0 }} />
-        </div>
-        {c.dateOnly ? (
-          <span className="bb-xlabel" style={{ left: "50%" }}>
-            {utcDate(c.time)}
-          </span>
-        ) : (
-          ["00:00", "06:00", "12:00", "18:00", "24:00"].map((label, i) => (
-            <span
-              key={label}
-              className="bb-xlabel"
-              style={{ left: i * 25 + "%" }}
-            >
-              {label}
-            </span>
-          ))
-        )}
-        {hover && shown && (
-          <div
-            className="bb-tooltip"
-            style={{ left: Math.min(86, Math.max(14, at)) + "%" }}
-          >
-            {when} · 1 event
-          </div>
-        )}
-        <div className="bb-axis">
-          {c.dateOnly ? "Date (UTC)" : "Time (UTC) · " + utcDate(c.time)}
-        </div>
-      </div>
-    </PanelCard>
-  );
+  return <DemoVolume c={c} shown={shown} />;
 }
 function Investigation({
   c,
@@ -455,10 +425,31 @@ function Investigation({
       aria-labelledby="investigation-title"
       className="flex min-w-0 flex-col px-[22px] py-5 [overflow-wrap:anywhere] max-[650px]:p-4"
     >
-      <h2 id="investigation-title" className="bb-h2">
-        <AudioLines size={28} color="#ff630e" aria-hidden />
-        Investigation
-      </h2>
+      {/* Heading and action stay siblings so the region name is just
+          "Investigation"; the button wraps below on very narrow panels. */}
+      <div className="flex flex-wrap items-center justify-between gap-x-3 gap-y-2">
+        <h2 id="investigation-title" className="bb-h2 min-w-0">
+          <AudioLines
+            size={28}
+            color="#ff630e"
+            aria-hidden
+            className="shrink-0"
+          />
+          Investigation
+        </h2>
+        <Button
+          type="button"
+          variant="outline"
+          size="sm"
+          className="ml-auto border-success/30 text-success shadow-none hover:bg-success-soft/60 hover:text-success max-[650px]:h-7 max-[650px]:px-2.5 max-[650px]:text-xs"
+          aria-haspopup="dialog"
+          disabled={!!chat.pending}
+          onClick={() => setVoice("call")}
+        >
+          <PhoneIncoming data-icon="inline-start" aria-hidden />
+          Try on-call
+        </Button>
+      </div>
       <p className="mt-[15px] leading-normal max-[650px]:text-sm">
         {c.finding}
       </p>
@@ -475,49 +466,35 @@ function Investigation({
           </li>
         ))}
       </ol>
-      {receipt?.detail && (
-        <>
-          <h3 className="bb-h3">
-            Relevant change{" "}
-            <code className="ml-1 text-[13px]">{receipt.detail.frame}</code>
-          </h3>
-          {/* Generated candidate only. The original source is never shown. */}
-          <div className="bb-diff" aria-label="Candidate change">
-            <div className="head">
-              {receipt.detail.frame} · generated caller-side validation
-            </div>
-            <div className="hunk">
-              @@ {receipt.detail.method} · L{receipt.detail.line} @@
-            </div>
-            <div className="del">
-              − {receipt.detail.method}(…) without validation
-            </div>
-            {receipt.detail.candidate.split("\n").map((line, i) => (
-              <div className="add" key={i}>
-                + {line}
-              </div>
-            ))}
-          </div>
-        </>
-      )}
       <div className="mt-3 flex flex-wrap items-center gap-[11px] text-xs text-muted-foreground">
         <Button
           className="px-[18px]"
           disabled={sandbox.pending}
           onClick={() => void sandbox.replay()}
+          // Visible text stays first in the name (WCAG 2.5.3).
+          aria-label={
+            receipt && !sandbox.pending
+              ? `Run again: ${c.issue} sandbox test`
+              : undefined
+          }
         >
           <FlaskConical
             data-icon="inline-start"
             aria-hidden
             className="text-[#ff8b4b]"
           />
-          {sandbox.pending ? "Verifying…" : "Generate and test"}
+          {sandbox.pending
+            ? "Verifying…"
+            : receipt
+              ? "Run again"
+              : "Generate and test"}
         </Button>
         <span>
           GPT-6 Luna + Daytona ·{" "}
           {c.language === "TypeScript"
             ? "Node.js and Next.js"
             : "Python sandbox"}
+          {receipt && " · Runs from the last 10 minutes may be reused"}
         </span>
       </div>
       <div role="status">
@@ -552,6 +529,58 @@ function Investigation({
           </div>
         )}
       </div>
+      {receipt?.detail && (
+        // Closed by default: a generated candidate, not the deployed change.
+        <Collapsible key={c.id} className="mt-2.5 rounded-lg border">
+          <CollapsibleTrigger asChild>
+            <Button
+              type="button"
+              variant="ghost"
+              className="group h-auto w-full justify-start gap-2 whitespace-normal rounded-lg px-3 py-2 text-left"
+            >
+              <ChevronRight
+                aria-hidden
+                className="text-muted-foreground transition-transform group-data-[state=open]:rotate-90"
+              />
+              <span className="min-w-0 flex-1">
+                <span className="block">Proposed fix</span>
+                <code className="block text-xs font-normal text-muted-foreground">
+                  {receipt.detail.frame} · L{receipt.detail.line}
+                </code>
+              </span>
+              <Badge variant="muted" className="shrink-0">
+                Sandbox only
+              </Badge>
+            </Button>
+          </CollapsibleTrigger>
+          <CollapsibleContent className="border-t px-3 pb-3 pt-2">
+            <p className="text-xs text-muted-foreground">
+              Generated by GPT-6 Luna and tested only in a Daytona sandbox. Not
+              committed or deployed.
+            </p>
+            {/* Generated candidate only. The original source is never shown. */}
+            <div
+              className="bb-diff mt-2"
+              aria-label="Proposed fix, sandbox only"
+            >
+              <div className="head">
+                {receipt.detail.frame} · generated caller-side validation
+              </div>
+              <div className="hunk">
+                @@ {receipt.detail.method} · L{receipt.detail.line} @@
+              </div>
+              <div className="del">
+                − {receipt.detail.method}(…) without validation
+              </div>
+              {receipt.detail.candidate.split("\n").map((line, i) => (
+                <div className="add" key={i}>
+                  + {line}
+                </div>
+              ))}
+            </div>
+          </CollapsibleContent>
+        </Collapsible>
+      )}
       <div className="mt-auto pt-1" id="luna-qa">
         {last || chat.pending || chat.failure ? (
           <div
@@ -629,22 +658,11 @@ function Investigation({
           issue={c.issue}
           roster={personas.map((p) => ({ id: p.id, name: p.name }))}
         />
-        <div className="mt-3 flex flex-wrap items-center justify-between gap-2.5 text-xs text-muted-foreground">
+        <div className="mt-3 text-xs text-muted-foreground">
           <span>
             {chat.scope?.idle ??
               "GPT-6 Luna · Sends your question and the public test evidence"}
           </span>
-          <Button
-            type="button"
-            variant="link"
-            size="inline"
-            className="text-[13px] text-success"
-            disabled={!!chat.pending}
-            onClick={() => setVoice("call")}
-          >
-            <PhoneIncoming size={14} aria-hidden />
-            Try on-call
-          </Button>
         </div>
         <form
           className="mt-[7px]"
@@ -714,11 +732,33 @@ function Investigation({
     </Card>
   );
 }
-// Below the fold: full evidence and the complete receipt.
+// Below the fold. Left: the original Sentry event and the source behind it.
+// Right: the actual sandbox result first; method, generated code and the
+// recorded inputs stay one click away. Generate and test lives above only.
 function Details({ c, sandbox }: { c: DemoCase; sandbox: Sandbox }) {
   const inputs = recordedInputs(c.id);
   const link = sourceUrl(c);
   const ts = c.language === "TypeScript";
+  const volume = caseVolume(c.id);
+  const stats = volumeStats(volume);
+  const others = (c.files ?? []).filter((f) => f !== c.frame);
+  const reason =
+    c.id === "coupon" ? (
+      <>
+        The code is missing from the coupon table, so <code>{c.method}</code>{" "}
+        raises at line {c.line}.
+      </>
+    ) : c.id === "clock" ? (
+      <>
+        The input is past the largest valid Date, so <code>{c.method}</code>{" "}
+        throws.
+      </>
+    ) : (
+      <>
+        Identical <code>period_start</code> and <code>period_end</code>: the
+        period is shorter than one whole day.
+      </>
+    );
   return (
     <div className="pb-2">
       <h2 className="bb-h2 mt-2.5 text-xl">Evidence and verification</h2>
@@ -726,13 +766,12 @@ function Details({ c, sandbox }: { c: DemoCase; sandbox: Sandbox }) {
         <div className="ws-col">
           <EvidenceCard
             id="ev-sentry"
-            source="Sentry · latest event"
+            source="Sentry · original event"
             title={c.error}
-            aside={<Badge variant="muted">1 event</Badge>}
           >
-            <div className="bb-trace mt-3.5">
+            <div className="bb-trace mb-4 mt-3">
               <div className="bb-trace-title">
-                <span>
+                <span className="min-w-0 [overflow-wrap:anywhere]">
                   <FileCode2 size={17} aria-hidden />
                   {c.frame}
                 </span>
@@ -770,14 +809,31 @@ function Details({ c, sandbox }: { c: DemoCase; sandbox: Sandbox }) {
               )}
               <div className="bb-exception">
                 <CircleAlert size={18} aria-hidden />
-                {c.message}
+                <span className="min-w-0 [overflow-wrap:anywhere]">
+                  {c.message}
+                </span>
               </div>
             </div>
-            <p className="bb-note">
-              Sentry recorded exactly one controlled event for this issue. No
-              customer traffic.
-              {c.dateOnly ? " Only the event date is public." : ""}
-            </p>
+            <dl className="grid grid-cols-[auto_minmax(0,1fr)] gap-x-4 gap-y-2.5 text-sm leading-normal">
+              <dt className="font-semibold">Events</dt>
+              <dd className="min-w-0">
+                {volumeBrief(volume)}
+                {stats.repeats ? " · " + stats.total + " in this issue" : ""}
+                <span className="mt-0.5 block text-[13px] text-foreground/75">
+                  {volume && stats.repeats
+                    ? "This trace is the original. Repeats arrived on " +
+                      dayLabel(volume.date) +
+                      ", all within " +
+                      relative(stats.within).slice(1) +
+                      " of the first; only that date and relative times are public. "
+                    : ""}
+                  Test events, not customer traffic.
+                  {c.dateOnly ? " Only the original event date is public." : ""}
+                </span>
+              </dd>
+              <dt className="font-semibold">Why</dt>
+              <dd className="min-w-0">{reason}</dd>
+            </dl>
           </EvidenceCard>
           {c.source === "entire" ? (
             <EvidenceCard
@@ -804,23 +860,54 @@ function Details({ c, sandbox }: { c: DemoCase; sandbox: Sandbox }) {
                 matches all 40 characters of the Sentry release. A match alone
                 cannot prove the change caused the error.
               </p>
-              {c.files && (
+              {link && (
                 <div className="bb-files">
-                  {c.files.map((f) => (
-                    <a
-                      key={f}
-                      href={sourceUrl(c, f)}
-                      target="_blank"
-                      rel="noreferrer"
-                    >
-                      <FileCode2 size={15} aria-hidden />
-                      <span>{f}</span>
-                      {f === c.frame && (
-                        <Badge variant="brand">Error site</Badge>
-                      )}
-                    </a>
-                  ))}
+                  <a
+                    href={link + "#L" + c.line}
+                    target="_blank"
+                    rel="noreferrer"
+                  >
+                    <FileCode2 size={15} aria-hidden />
+                    <span>{c.frame}</span>
+                    <Badge variant="brand">Error site · L{c.line}</Badge>
+                  </a>
                 </div>
+              )}
+              {others.length > 0 && (
+                <Collapsible key={c.id} className="mt-2">
+                  <CollapsibleTrigger asChild>
+                    <Button
+                      type="button"
+                      variant="ghost"
+                      size="sm"
+                      className="group -ml-2 h-auto min-h-8 whitespace-normal text-left text-sm"
+                    >
+                      <ChevronRight
+                        aria-hidden
+                        data-icon="inline-start"
+                        className="transition-transform group-data-[state=open]:rotate-90"
+                      />
+                      {others.length} other changed{" "}
+                      {others.length === 1 ? "file" : "files"} in this
+                      checkpoint
+                    </Button>
+                  </CollapsibleTrigger>
+                  <CollapsibleContent>
+                    <div className="bb-files mt-1">
+                      {others.map((f) => (
+                        <a
+                          key={f}
+                          href={sourceUrl(c, f)}
+                          target="_blank"
+                          rel="noreferrer"
+                        >
+                          <FileCode2 size={15} aria-hidden />
+                          <span>{f}</span>
+                        </a>
+                      ))}
+                    </div>
+                  </CollapsibleContent>
+                </Collapsible>
               )}
             </EvidenceCard>
           ) : (
@@ -829,40 +916,42 @@ function Details({ c, sandbox }: { c: DemoCase; sandbox: Sandbox }) {
               source="Source · no Entire checkpoint"
               title="Reviewed Git extract"
             >
+              <div className="bb-files mt-3">
+                <div>
+                  <FileCode2 size={15} aria-hidden />
+                  <span>{c.frame} L204–205</span>
+                  <Badge variant="brand">Error site · L{c.line}</Badge>
+                </div>
+              </div>
               <p>
-                Two reviewed lines of Blackbox&apos;s clock display, shown here
-                as <code>display.ts</code> L204–205. The server checks the
-                extract by hash and sends it only to GPT-6 Luna and the Daytona
-                sandbox. It is not published or exported.
-              </p>
-              <p className="bb-note">
-                No Entire checkpoint exists for this case, so no agent change is
-                attributed.
+                Two reviewed lines of Blackbox&apos;s clock display. The server
+                checks them by hash and sends them only to GPT-6 Luna and the
+                Daytona sandbox; they are not published or exported. No Entire
+                checkpoint exists, so no agent change is attributed.
               </p>
             </EvidenceCard>
           )}
           {c.id === "coupon" && <DecisionReplay />}
         </div>
         <div className="ws-col">
-          <SandboxCard
+          <VerificationCard
             run={sandbox.run}
             pending={sandbox.pending}
             failure={sandbox.failure}
-            shared
+            engine={ts ? "Node.js + Next.js route" : "Python sandbox"}
             target={{
               repo: ts ? "Blackbox" : demoRepo,
               frame: c.frame,
               line: c.line,
               href: link && link + "#L" + c.line,
             }}
-            intro={
+            method={
               ts ? (
                 <>
                   GPT-6 Luna proposes a display guard for <code>clock</code>{" "}
                   from the known inputs. Daytona runs the original and candidate
                   in Node.js with source maps, then through a Next.js route
-                  handler, where the incident turns from HTTP 500 into 200.
-                  Nothing is deployed.
+                  handler. Nothing is deployed.
                 </>
               ) : (
                 <>
@@ -874,10 +963,39 @@ function Details({ c, sandbox }: { c: DemoCase; sandbox: Sandbox }) {
                 </>
               )
             }
-            note="Results are shared for 10 minutes per incident. Only public test evidence is shown."
+            note="Run again reuses a result less than 10 minutes old."
+            context={
+              c.id === "period"
+                ? {
+                    incident: (
+                      <>
+                        <code>period_start</code> = <code>period_end</code>
+                      </>
+                    ),
+                    controls: (
+                      <>
+                        Values in cents, returned by <code>{c.method}</code>.
+                      </>
+                    ),
+                  }
+                : c.id === "clock"
+                  ? {
+                      incident: (
+                        <>
+                          Out-of-range timestamp{" "}
+                          <code>
+                            {String(Object.values(inputs[0].args)[0])}
+                          </code>
+                        </>
+                      ),
+                      dash: "A literal em dash, the text the candidate displays. Not missing data.",
+                    }
+                  : undefined
+            }
           />
-          <EvidenceCard
+          <InputsCard
             id="ev-inputs"
+            collapsed={!!sandbox.run?.result.detail && !sandbox.pending}
             source={
               c.id === "coupon"
                 ? "Recorded inputs · $12.00 order"
@@ -892,45 +1010,32 @@ function Details({ c, sandbox }: { c: DemoCase; sandbox: Sandbox }) {
                   ? "Timestamps"
                   : "Billing period"
             }
-          >
-            <Table className="mt-3 border-t text-sm">
-              <TableBody>
-                {inputs.map((row) => (
-                  <TableRow key={row.label}>
-                    <TableHead
-                      scope="row"
-                      className="h-auto py-2.5 pl-0 align-top text-sm font-medium text-foreground [overflow-wrap:anywhere]"
+            rows={inputs.map((row) => ({
+              key: row.label,
+              incident: row.incident,
+              outcome: row.outcome,
+              label:
+                c.id === "coupon" ? (
+                  <code>{row.label}</code>
+                ) : (
+                  Object.entries(row.args).map(([k, v]) => (
+                    <div
+                      key={k}
+                      className="text-[13px] [overflow-wrap:anywhere]"
                     >
-                      {c.id === "coupon" ? (
-                        <code>{row.label}</code>
-                      ) : (
-                        Object.entries(row.args).map(([k, v]) => (
-                          <div key={k} className="text-[12.5px]">
-                            <code>{k}</code> {JSON.stringify(v)}
-                          </div>
-                        ))
-                      )}
-                    </TableHead>
-                    <TableCell
-                      className={cn(
-                        "whitespace-nowrap py-2.5 pr-0 text-right align-top font-mono text-[13px] font-semibold max-[650px]:whitespace-normal",
-                        row.incident && "text-status-open",
-                      )}
-                    >
-                      {row.outcome}
-                    </TableCell>
-                  </TableRow>
-                ))}
-              </TableBody>
-            </Table>
-            <p className="bb-note">
-              {c.id === "coupon"
+                      <code>{k}</code> {JSON.stringify(v)}
+                    </div>
+                  ))
+                ),
+            }))}
+            note={
+              c.id === "coupon"
                 ? "Only the invalid code reached Sentry. The other two are local comparison runs at the same revision."
                 : c.id === "clock"
                   ? "The first input is past the largest valid Date. The candidate must render — for it and leave both controls unchanged."
-                  : "Identical start and end dates. Negative amounts would represent credits. No real payment took place."}
-            </p>
-          </EvidenceCard>
+                  : "Identical start and end dates. Negative amounts would represent credits. No real payment took place."
+            }
+          />
         </div>
       </div>
     </div>

@@ -150,6 +150,12 @@
     .ws-brand {
       margin-right: 0;
     }
+    /* The queue's sheet trigger ("Incidents N") replaces the header tab and
+       the breadcrumb parent, so only the case ID stays in the breadcrumb. */
+    .ws .ws-tab-incidents,
+    .bb-crumb .bb-crumb-parent {
+      display: none;
+    }
   }
   @media (max-width: 650px) {
     .ws-bar,
@@ -162,6 +168,11 @@
       grid-template-columns: auto auto 1fr auto;
       gap: 0 10px;
       padding-top: 10px;
+      padding-bottom: 10px;
+    }
+    /* Integrations moves into the workspace menu; one header row remains. */
+    .ws .ws-tab-integrations {
+      display: none;
     }
     .ws-brand {
       grid-row: 1;
@@ -388,6 +399,17 @@
       grid-template-columns: minmax(0, 1fr);
     }
   }
+  /* Demo "Evidence and verification" grid (a later sibling of the split)
+     reuses the split's tracks, so both rows share column edges and gutter.
+     Team's .ws-grid has no .ws-split before it and keeps its own columns. */
+  .ws-split ~ * > .ws-grid {
+    grid-template-columns: minmax(0, 1.44fr) minmax(408px, 1fr);
+  }
+  @media (max-width: 900px) {
+    .ws-split ~ * > .ws-grid {
+      grid-template-columns: minmax(0, 1fr);
+    }
+  }
   @media (max-width: 650px) {
     .ws-split,
     .ws-grid,
@@ -557,20 +579,26 @@
     }
   }
 
-  /* Incident timeline: a dotted rail with expandable entries. */
+  /* Incident timeline: one rail dot per entry, centred on its icon tile.
+     Rows hug their content and the layout follows the timeline's own width
+     (container queries), so a narrow column beside the sidebar stacks the
+     time above the title. */
   .bb-entries {
-    display: flex;
-    flex: 1;
-    flex-direction: column;
-    margin-top: 9px;
+    container-type: inline-size;
+    container-name: bb-timeline;
+    margin-top: 8px;
   }
   .bb-entry {
+    --tl-tile: 40px;
+    --tl-pad: 15px;
+    --tl-gap: 14px;
+    --tl-time: 96px;
+    --tl-indent: 36px;
+    --tl-x: 8.5px; /* rail centre, from the left edge of .bb-entries */
+    --tl-dot: 13px;
+    --tl-center: calc(var(--tl-pad) + var(--tl-tile) / 2);
     position: relative;
-    flex: 1;
-    display: flex;
-    flex-direction: column;
-    justify-content: center;
-    margin-left: 36px;
+    margin-left: var(--tl-indent);
     border-bottom: 1px solid #eee;
   }
   .bb-entry:last-child {
@@ -580,27 +608,32 @@
   .bb-entry::after {
     content: "";
     position: absolute;
-    left: -28px;
+  }
+  .bb-entry::before {
+    left: calc(var(--tl-x) - var(--tl-indent) - 0.5px);
     top: 0;
-    bottom: 0;
+    bottom: -1px; /* bridge the divider so the rail stays continuous */
     width: 1px;
     background: #dddde2;
   }
   .bb-entry:first-child::before {
-    top: 50%;
+    top: var(--tl-center);
   }
   .bb-entry:last-child::before {
-    bottom: 50%;
+    bottom: auto;
+    height: var(--tl-center);
+  }
+  .bb-entry:first-child:last-child::before {
+    display: none;
   }
   .bb-entry::after {
-    left: -34px;
-    width: 13px;
-    height: 13px;
-    top: 50%;
+    left: calc(var(--tl-x) - var(--tl-indent) - var(--tl-dot) / 2);
+    top: calc(var(--tl-center) - var(--tl-dot) / 2);
+    width: var(--tl-dot);
+    height: var(--tl-dot);
     background: white;
     border: 2px solid #adaeb8;
     border-radius: 50%;
-    transform: translateY(-50%);
   }
   .bb-entry.active::after {
     background: hsl(var(--brand));
@@ -611,15 +644,17 @@
   }
   .bb-entry-button {
     display: grid;
-    grid-template-columns: 42px 109px 1fr 18px;
-    align-items: center;
-    gap: 15px;
+    grid-template-columns: var(--tl-tile) var(--tl-time) minmax(0, 1fr) 16px;
+    align-items: start;
+    column-gap: var(--tl-gap);
     width: 100%;
-    min-height: 74px;
-    padding: 13px 0;
+    padding: var(--tl-pad) 4px var(--tl-pad) 0;
     text-align: left;
     border-radius: var(--radius);
     transition: background 0.16s;
+  }
+  .bb-entry[data-state="open"] > .bb-entry-button {
+    padding-bottom: 8px;
   }
   .bb-entry-button:hover:not(:disabled) {
     background: #fcfbfa;
@@ -627,82 +662,121 @@
   .bb-entry-button:disabled {
     cursor: default;
   }
-  .bb-entry-button time {
-    font-size: 12px;
-    font-weight: 520;
-  }
   .bb-tile {
     display: grid;
     place-content: center;
-    width: 42px;
-    height: 42px;
+    width: var(--tl-tile);
+    height: var(--tl-tile);
     border-radius: var(--radius);
+  }
+  /* Same line box as the title, so time and title share a baseline. */
+  .bb-entry-time {
+    font-family: var(--mono), monospace;
+    font-size: 12px;
+    font-weight: 520;
+    line-height: 20px;
+    font-variant-numeric: tabular-nums;
+  }
+  .bb-entry-time.missing {
+    color: #6b6d78;
+  }
+  /* Date on the title line, UTC clock on the summary line. */
+  .bb-entry-time.stamp {
+    display: grid;
+    gap: 2px;
+  }
+  .bb-entry-time.stamp > span:last-child {
+    line-height: 18px;
+  }
+  .bb-entry-sep {
+    display: none;
   }
   .bb-entry-text {
     display: grid;
-    gap: 3px;
+    gap: 2px;
+    min-width: 0;
     overflow-wrap: anywhere;
   }
   .bb-entry-text b {
-    font-size: 15.5px;
+    font-size: 15px;
     font-weight: 650;
+    line-height: 20px;
   }
-  .bb-entry-text span,
-  .bb-entry-detail {
+  .bb-entry-text span {
     font-size: 13.5px;
+    line-height: 18px;
     color: #535560;
   }
+  .bb-entry-chevron {
+    margin-top: calc((var(--tl-tile) - 16px) / 2);
+  }
+  /* Expanded detail starts under the title, not under the time. */
   .bb-entry-detail {
-    padding: 0 8px 15px 57px;
+    padding: 0 24px var(--tl-pad)
+      calc(var(--tl-tile) + var(--tl-time) + 2 * var(--tl-gap));
+    font-size: 13.5px;
+    line-height: 20px;
+    color: #535560;
     overflow-wrap: anywhere;
   }
-  @media (max-width: 1100px) {
+  @container bb-timeline (max-width: 539px) {
+    .bb-entry {
+      --tl-pad: 14px;
+      --tl-gap: 12px;
+    }
     .bb-entry-button {
-      grid-template-columns: 40px 1fr 18px;
-      gap: 4px 13px;
+      grid-template-columns: var(--tl-tile) minmax(0, 1fr) 16px;
+      row-gap: 2px;
     }
-    .bb-entry-button time {
-      grid-row: 1;
-      grid-column: 2;
-      font-size: 11px;
-    }
-    .bb-entry-button > .bb-tile,
-    .bb-entry-button > svg {
+    .bb-entry-button > .bb-tile {
+      grid-column: 1;
       grid-row: 1 / 3;
+    }
+    .bb-entry-time {
+      grid-column: 2;
+      grid-row: 1;
+      font-size: 11.5px;
+      line-height: 16px;
+    }
+    /* One line above the title: "Aug 18 · 10:31:49 UTC". */
+    .bb-entry-time.stamp {
+      display: block;
+    }
+    .bb-entry-time.stamp > span:last-child {
+      line-height: inherit;
+    }
+    .bb-entry-sep {
+      display: inline;
+      white-space: pre;
     }
     .bb-entry-text {
       grid-column: 2;
       grid-row: 2;
     }
-    .bb-entry-button > svg {
+    .bb-entry-chevron {
       grid-column: 3;
-    }
-  }
-  @media (max-width: 650px) {
-    .bb-entry {
-      margin-left: 22px;
-    }
-    .bb-entry::before {
-      left: -17px;
-    }
-    .bb-entry::after {
-      left: -22px;
-      width: 11px;
-      height: 11px;
-    }
-    .bb-entry-button {
-      grid-template-columns: 32px 1fr 15px;
-      gap: 3px 9px;
-    }
-    .bb-tile {
-      width: 32px;
-      height: 32px;
-    }
-    .bb-entry-text span {
-      font-size: 13px;
+      grid-row: 1 / 3;
     }
     .bb-entry-detail {
-      padding-left: 40px;
+      padding-left: calc(var(--tl-tile) + var(--tl-gap));
+      padding-right: 8px;
+    }
+  }
+  @container bb-timeline (max-width: 359px) {
+    .bb-entry {
+      --tl-tile: 32px;
+      --tl-pad: 12px;
+      --tl-gap: 10px;
+      --tl-indent: 22px;
+      --tl-x: 5.5px;
+      --tl-dot: 11px;
+    }
+    .bb-entry-text b {
+      font-size: 14.5px;
+    }
+    .bb-entry-text span,
+    .bb-entry-detail {
+      font-size: 13px;
     }
   }
 
@@ -964,9 +1038,15 @@
   .ql-main .ws-split {
     grid-template-columns: minmax(0, 1.44fr) minmax(340px, 1fr);
   }
+  .ql-main .ws-split ~ * > .ws-grid {
+    grid-template-columns: minmax(0, 1.44fr) minmax(340px, 1fr);
+  }
   @container (max-width: 780px) {
     .ql-main .ws-split,
     .ql-main .ws-grid {
+      grid-template-columns: minmax(0, 1fr);
+    }
+    .ql-main .ws-split ~ * > .ws-grid {
       grid-template-columns: minmax(0, 1fr);
     }
   }

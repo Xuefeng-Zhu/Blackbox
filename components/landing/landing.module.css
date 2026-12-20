@@ -143,6 +143,32 @@
 .open:hover {
   color: var(--safety-ink);
 }
+/* Secondary to Open demo: plain ink text, no fill, orange on hover. */
+.root .signIn {
+  height: auto;
+  padding: 0;
+  background: none;
+  color: var(--ink);
+  font-size: 14px;
+  font-weight: 520;
+  letter-spacing: 0;
+  white-space: nowrap;
+  text-decoration: underline;
+  text-decoration-color: transparent;
+  text-underline-offset: 4px;
+}
+.root .signIn:hover {
+  background: none;
+  color: var(--safety-ink);
+  text-decoration-color: currentColor;
+}
+.root .signIn[aria-busy="true"] {
+  cursor: progress;
+}
+.open,
+.root .signIn {
+  flex-shrink: 0;
+}
 
 /* Hero */
 .root .hero {
@@ -746,6 +772,23 @@
   }
   .inputs th small {
     margin-left: 8px;
+  }
+}
+/* 320px: brand, Sign in and Open demo all stay on one line. */
+@media (max-width: 400px) {
+  .bar {
+    gap: 10px;
+  }
+  .brand {
+    gap: 7px;
+    font-size: 16px;
+  }
+  .root .links {
+    gap: 12px;
+    font-size: 13.5px;
+  }
+  .root .signIn {
+    font-size: 13.5px;
   }
 }
 @media (prefers-reduced-motion: reduce) {

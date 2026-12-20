@@ -226,7 +226,38 @@ function Briefing() {
   );
 }
 
-export default function Landing() {
+// Header "Sign in". Only rendered when WorkOS is configured, so unconfigured
+// installs never show a button that cannot work. Nothing runs until click.
+function SignIn({ start }: { start: () => unknown }) {
+  const busy = useRef(false);
+  const [pending, setPending] = useState(false);
+  function click() {
+    // One redirect at a time: a second login would replace the first's state.
+    if (busy.current) return;
+    busy.current = true;
+    setPending(true);
+    void Promise.resolve()
+      .then(start)
+      .catch(() => {})
+      .finally(() => {
+        busy.current = false;
+        setPending(false);
+      });
+  }
+  return (
+    <Button
+      type="button"
+      variant="ghost"
+      size="inline"
+      className={styles.signIn}
+      onClick={click}
+      aria-busy={pending || undefined}
+    >
+      Sign in
+    </Button>
+  );
+}
+export default function Landing({ signIn }: { signIn?: () => unknown }) {
   return (
     <div className={styles.root} id="top" data-landing>
       <header className={styles.header}>
@@ -246,6 +277,7 @@ export default function Landing() {
             <a href="#cases" className={styles.quiet}>
               Cases
             </a>
+            {signIn && <SignIn start={signIn} />}
             <a href={demoEntry} className={styles.open}>
               Open demo <ArrowUpRight size={15} aria-hidden />
             </a>

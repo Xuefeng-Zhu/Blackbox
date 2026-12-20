@@ -2,7 +2,7 @@
 
 Blackbox is an incident response workspace for on-call engineers. Pick up a Sentry issue, trace the release to a code change, reproduce the failure and test a candidate fix in isolation. Hand the next engineer the evidence, the checks that ran and the current owner in one report.
 
-Visit [Blackbox](https://blackbox-buildbreak.vercel.app/) and choose **Open demo** to try the workspace without signing in. Each chart shows the one controlled Sentry event captured for that case. The timeline shows the available evidence and any verified run.
+Visit [Blackbox](https://blackbox-buildbreak.vercel.app/) and choose **Open demo** to try the workspace without signing in. Each demo issue contains one original Sentry event and 100 controlled repeats. The chart separates the original from the repeat run and groups the repeats in 10-second intervals from the first repeat. These counts describe a scheduled test run. They do not measure production traffic or customer impact. The timeline shows the available evidence and any verified run.
 
 | Incident | Evidence | What the sandbox checks |
 | --- | --- | --- |
@@ -12,27 +12,27 @@ Visit [Blackbox](https://blackbox-buildbreak.vercel.app/) and choose **Open demo
 
 Use the left sidebar to search, filter and switch incidents. Collapse it for more room to investigate. On a phone, open the incident list above the detail view and select a case to close the drawer.
 
-Use **Replay incident** to step through the timeline. **Generate and test** verifies a candidate in Daytona or reuses a verified result from the last 10 minutes. Ask a follow-up in the investigation panel. **Export** downloads Markdown for the selected incident, including live questions. Review it before sharing.
+Use **Replay incident** to step through the timeline. Use **Generate and test** for the first Daytona verification. Afterward, **Run again** requests another check. A run from the last 10 minutes can be reused. Ask a follow-up in the investigation panel. **Export** downloads Markdown for the selected incident, including live questions. Review it before sharing.
 
-**Team sign in** opens a shared incident queue for the configured WorkOS organization. An admin can import Sentry issues. Members can claim incidents, hand them off and update their status. Signing out returns to the public homepage.
+Choose **Sign in** on the homepage or **Sign in to Team workspace** in the workspace menu to open a shared incident queue for the configured WorkOS organization. An admin can import Sentry issues. Members can claim incidents, hand them off and update their status. Signing out returns to the public homepage.
 
 ## Work an incident from alert to handoff
 
 1. Open the [clock incident](https://blackbox-buildbreak.vercel.app/#case=clock). In a new demo room, Avery is on call and this incident has no owner. Choose **Assign to me**, then **Investigating**.
 2. **Trace the failure.** Follow the timeline to the Sentry frame. The clock formatter tried to display an invalid timestamp. This case includes a reviewed Git extract. The two Python cases also include the AI coding session linked to the release.
-3. **Check the fix.** Review an existing Daytona run or choose **Generate and test**. Compare the original and proposed behavior for the invalid timestamp and both valid inputs. Check the Node.js and Next.js results separately. Passing these checks does not deploy a change or establish production recovery.
+3. **Check the fix.** Choose **Full receipt** to inspect a previous Daytona run or **Generate and test** to start the first run. In **Evidence and verification**, compare **Original** and **Candidate** for the invalid timestamp. Check that both valid timestamps still show the same times. The receipt lists how many checks ran in Node.js and through a Next.js route. Expand **Method, model and generated code** to inspect the candidate and its test. Passing these checks does not deploy a change or establish production recovery.
 4. **Hand off the investigation.** Reassign the incident to **Casey**. Switch **Acting as** to Casey in a second tab, then filter by **Mine**. Use **Export** to save the incident evidence, verification results and recent changes. Review the report before sharing it.
 5. **Track the outcome.** In the demo, try **Mitigated**, then **Resolved**. The selected incident stays on screen when it drops out of the active queue. Open **History** to review the changes. **Reopen** puts it back.
 
-**Reset demo triage** restores the starting assignments and statuses of all three cases for everyone in the room. It leaves the sandbox receipts and questions alone.
+**Demo workspace → Reset demo** asks for confirmation before it restores the starting assignments and statuses of all three cases for everyone in the room. It leaves the sandbox receipts and questions alone.
 
-By default, tabs in one browser profile share a demo room. **Invite teammate** copies a link that lets anyone with it edit the room using fictional roles. Share it only with people you want to collaborate with. **Copy link to this case** shares just the case. **Leave room** returns a guest to their own queue. Room data contains the three cases' triage state and up to 20 recent changes per case. Questions, voice recordings and WorkOS team data are excluded. Demo roles are simulated, and status changes do not update Sentry or deploy a fix.
+By default, tabs in one browser profile share a demo room. **Invite teammate** copies a link that lets anyone with it edit the room using fictional roles. Share it only with people you want to collaborate with. **Copy link** next to **Export** shares only the selected case without granting access to the room. **Leave room** returns a guest to their own queue. Room data contains the three cases' triage state and up to 20 recent changes per case. Questions, voice recordings and WorkOS team data are excluded. Demo roles are simulated, and status changes do not update Sentry or deploy a fix.
 
 A room returns to its starting state after three days without updates. Convex stores at most 500 demo rooms and permits up to 30 changes per room in a rolling minute. The browser stores a random room ID locally. Opening an invite does not replace it. With local storage disabled, the personal room lasts only until the next page load.
 
 ## Talk to the on-call agent
 
-Choose **Try on-call → Answer → Start live agent**. Allow microphone access, ask a question, then pause. AssemblyAI detects the end of your turn. Blackbox routes incident questions to GPT-6 Luna and speaks the response through AssemblyAI. Keep talking in the same session. To run a check, say “Reproduce the incident and verify the fix” or “请帮我复现故障，并验证修复方案”. A replay can use paid inference and a Daytona sandbox.
+In the Investigation panel, choose **Try on-call → Answer → Start live agent**. Allow microphone access, ask a question, then pause. AssemblyAI detects the end of your turn. Blackbox routes incident questions to GPT-6 Luna and speaks the response through AssemblyAI. Keep talking in the same session. To run a check, say “Reproduce the incident and verify the fix” or “请帮我复现故障，并验证修复方案”. A replay can use paid inference and a Daytona sandbox.
 
 The microphone streams to AssemblyAI during the call. Questions go to OpenAI automatically and spoken replies go to AssemblyAI for synthesis. Avoid sensitive details. Use **Mute** to pause microphone input or **End call** to disconnect. A session lasts up to two minutes. Use the separate recording option if you want to review the text of a question before submitting it.
 
@@ -70,6 +70,12 @@ Choose **AI decisions** to replay four Claude Code actions from the public [orbi
 The replay uses session 0 of Entire checkpoint `d6c619d8c184`. Its four records are numbered by line in `transcript.jsonl`. To verify the summaries locally, run `node --experimental-strip-types scripts/verify-replay.mjs /path/to/orbit-billing` with the source commit and the full `entire/checkpoints/v1` history available locally. Only summaries are included in the demo and its model context. This reads an existing public checkpoint and does not create a session in your Entire account.
 
 The replay uses reviewed test fields in `lib/publicRun.ts` and a PCM copy of the test clip in `public/demo/question.wav`. The English follow-up was recorded separately against the same incident. Two valid coupons were checked locally against the same revision. Only the rejected coupon generated a Sentry event. The public action cannot query team incidents. A live question or a fresh Daytona test can trigger paid inference.
+
+## How to read the event chart
+
+The three demo issues have 101 events each. The striped bar marks the original event. The orange bars show another 100 exceptions from a controlled test run at varying rates. Each bar covers 10 seconds from the start of the repeat run. The gap between the original and the repeats is outside this scale. Focus a bar and use the arrow keys to read the rate.
+
+The published snapshot in `lib/demoVolume.json` contains only dates, bucket sizes and counts checked against Sentry. The chart, live Q&A and Markdown exports read the same data. The recorded walkthroughs describe the original incident. Team Mode continues to use the organization’s own imported issue statistics.
 
 ## Hosted demo
 
@@ -152,7 +158,7 @@ Each imported Sentry issue has a separate record in Convex. The queue is restric
 1. Copy `.env.blackbox.example` to `.env.blackbox.local`, set mode 600 and fill in the private file once. Keep the file out of Git and chat. Use the same WorkOS staging organization and Sentry project throughout. See the sections below for the fields. The local helper replaces the manual copying steps.
 2. With local Convex running, use `npm run check:local` for a presence check, then `npm run connect:local`. Only completed groups are piped to local Convex. The script skips empty fields and refuses conflicting backend values. For WorkOS it installs the JWT template and writes the public frontend settings to .env.development.local. Restart Next.js if needed.
 3. Supply a numeric `SENTRY_ISSUE_ID` and a local path in `ENTIRE_REPO`. The latest Sentry event must have a release with a full commit SHA. The optional `ENTIRE_COMMIT` restricts matching to that SHA. Run `npm run prepare:live` to check the release against a local Entire checkpoint. Review the resulting file in the Git-ignored .blackbox directory.
-4. Use **Team sign in** to sign in as a WorkOS admin and sync that issue. Import the reviewed metadata file. Recheck the displayed release and checkpoint. Check that the imported incident appears on a second signed-in client.
+4. Use **Sign in** on the homepage to enter as a WorkOS admin and sync that issue. Import the reviewed metadata file. Recheck the displayed release and checkpoint. Check that the imported incident appears on a second signed-in client.
 5. Record a question such as “Which files changed and what evidence is still missing?” Check the AssemblyAI transcript, then send. Confirm the returned model ID and compare the citations with Sentry and Entire. A rule-based response or a simulated test does not pass this live check.
 
 ### OpenAI

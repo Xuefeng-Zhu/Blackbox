@@ -4,7 +4,6 @@ import {
   useLayoutEffect,
   useRef,
   useSyncExternalStore,
-  type ReactNode,
 } from "react";
 import {
   ConvexReactClient,
@@ -16,7 +15,7 @@ import { AuthKitProvider, useAuth } from "@workos-inc/authkit-react";
 import Workspace from "@/components/Workspace";
 import Landing from "@/components/landing/Landing";
 import { gateScript, navigateEvent, workspaceIntent } from "@/lib/route";
-import { HostedWorkspace, useHostedAuth } from "./hosted";
+import { HostedWorkspace, hostedSignIn, useHostedAuth } from "./hosted";
 
 const url = process.env.NEXT_PUBLIC_CONVEX_URL;
 const client = url ? new ConvexReactClient(url) : null;
@@ -37,15 +36,19 @@ function useWorkOS() {
 }
 // Signed-in WorkOS users always reach the workspace (Team Mode). Guests see
 // the landing page unless the URL targets a case, room or auth callback.
-function Connected({
-  intent,
-  landing,
-}: {
-  intent: boolean;
-  landing: ReactNode;
-}) {
+function Connected({ intent }: { intent: boolean }) {
   const { user, signIn, signOut } = useAuth();
-  if (!user && !intent) return landing;
+  // Landing "Sign in" starts the same AuthKit redirect as the workspace.
+  if (!user && !intent)
+    return (
+      <Landing
+        signIn={() =>
+          signIn().catch(() =>
+            window.alert("WorkOS is unavailable. Please try again."),
+          )
+        }
+      />
+    );
   return (
     <Workspace
       key={user?.id ?? "public"}
@@ -59,18 +62,17 @@ function Connected({
     />
   );
 }
-function HostedHome({
-  intent,
-  landing,
-}: {
-  intent: boolean;
-  landing: ReactNode;
-}) {
+function HostedHome({ intent }: { intent: boolean }) {
   const { isAuthenticated } = useConvexAuth();
-  return isAuthenticated || intent ? <HostedWorkspace /> : landing;
+  return isAuthenticated || intent ? (
+    <HostedWorkspace />
+  ) : (
+    <Landing signIn={hostedSignIn} />
+  );
 }
 function App({ intent }: { intent: boolean }) {
   // The landing page needs no services, so it renders before any connection.
+  // Without WorkOS it has no Sign in button, so nothing can fail.
   const landing = <Landing />;
   if (!client)
     return intent ? (
@@ -91,7 +93,7 @@ function App({ intent }: { intent: boolean }) {
   if (process.env.NEXT_PUBLIC_HOSTED_AUTH === "true")
     return (
       <ConvexProviderWithAuth client={client} useAuth={useHostedAuth}>
-        <HostedHome intent={intent} landing={landing} />
+        <HostedHome intent={intent} />
       </ConvexProviderWithAuth>
     );
   return (
@@ -101,7 +103,7 @@ function App({ intent }: { intent: boolean }) {
       devMode={process.env.NODE_ENV === "development"}
     >
       <ConvexProviderWithAuth client={client} useAuth={useWorkOS}>
-        <Connected intent={intent} landing={landing} />
+        <Connected intent={intent} />
       </ConvexProviderWithAuth>
     </AuthKitProvider>
   );

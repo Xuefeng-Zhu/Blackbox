@@ -1,5 +1,9 @@
-import { expect, test } from "vitest";
+import { afterEach, expect, test, vi } from "vitest";
 import { existsSync, readFileSync } from "node:fs";
+import { createElement } from "react";
+import { renderToStaticMarkup } from "react-dom/server";
+import Landing from "../components/landing/Landing";
+import { hostedSignIn } from "../app/hosted";
 import {
   demoEntry,
   gateScript,
@@ -10,6 +14,9 @@ import {
 import { demoCases, readCase, recordedInputs } from "../lib/demoCases";
 import { caseHash, personas, readRoom } from "../lib/demoTriage";
 import { checkpoint, decisionReplay, event } from "../lib/publicRun";
+// hosted.tsx renders the workspace; these tests only need its sign-in.
+vi.mock("../components/Workspace", () => ({ default: () => null }));
+afterEach(() => vi.unstubAllGlobals());
 const room = "0b9a6f4e-2c1d-4e8f-9a7b-3c2d1e0f9a8b";
 const read = (p: string) => readFileSync(p, "utf8");
 
@@ -237,5 +244,111 @@ test("landing gutters, headline, audio sync and invite scoping regressions", () 
   expect(triage).toMatch(/error\.room === room\.room/);
   expect(triage).toMatch(
     /if \(current\(target, caseId\)\) void run\(task, caseId\);/,
+  );
+});
+test("landing header shows Sign in beside Open demo only when WorkOS is configured", () => {
+  const fetchSpy = vi.fn();
+  vi.stubGlobal("fetch", fetchSpy);
+  const header = (html: string) =>
+    html.slice(html.indexOf("<header"), html.indexOf("</header>"));
+  // Unconfigured installs: no Sign in anywhere, Open demo unchanged.
+  const plain = header(renderToStaticMarkup(createElement(Landing)));
+  expect(plain).not.toMatch(/Sign in/);
+  expect(plain).toContain('href="/#case=coupon"');
+  // Configured: a real keyboard-focusable button, directly before Open demo.
+  const start = vi.fn();
+  const html = header(
+    renderToStaticMarkup(createElement(Landing, { signIn: start })),
+  );
+  expect(html).toMatch(
+    /<button data-slot="button"[^>]*type="button"[^>]*>Sign in<\/button><a href="\/#case=coupon"[^>]*>Open demo/,
+  );
+  const button = html.match(/<button[^>]*>Sign in/)?.[0] ?? "";
+  expect(button).not.toMatch(
+    / disabled(?:=""|[ >])| tabindex="-1"| aria-hidden/,
+  );
+  // Rendering never starts sign-in or touches the network.
+  expect(start).not.toHaveBeenCalled();
+  expect(fetchSpy).not.toHaveBeenCalled();
+  // The hero still promises a demo without sign-in.
+  expect(
+    renderToStaticMarkup(createElement(Landing, { signIn: start })),
+  ).toContain("No sign-in required.");
+});
+test("landing Sign in starts existing WorkOS login; unconfigured branches have none", () => {
+  const home = read("app/home.tsx").replace(/\s+/g, " ");
+  // No Convex or no WorkOS client id: the plain landing, no Sign in.
+  expect(home).toContain("const landing = <Landing />;");
+  expect(home).toMatch(/if \(!client\) return intent \? .*?: \( landing \);/);
+  expect(home).toMatch(/if \(!id\) return intent \? .*?: \( landing \);/);
+  // Hosted: the /api/session login the workspace already uses.
+  expect(home).toContain("<Landing signIn={hostedSignIn} />");
+  expect(home).toContain("isAuthenticated || intent ? ( <HostedWorkspace />");
+  // Local AuthKit: the provider's own signIn redirect.
+  expect(home).toMatch(
+    /if \(!user && !intent\) return \( <Landing signIn=\{\(\) => signIn\(\)/,
+  );
+  // Signed-in users keep the workspace with sign out.
+  expect(home).toContain(
+    "signOut({ returnTo: process.env.NEXT_PUBLIC_WORKOS_REDIRECT_URI })",
+  );
+  const hosted = read("app/hosted.tsx");
+  expect(hosted).toContain(
+    'export const hostedSignIn = () => redirect("login");',
+  );
+  expect(hosted).toContain(
+    'await redirect(isAuthenticated ? "logout" : "login");',
+  );
+  const landing = read("components/landing/Landing.tsx");
+  expect(landing).not.toMatch(/\/api\/session|fetch\(|@workos/);
+});
+test("hosted Sign in posts login to /api/session and follows the WorkOS URL", async () => {
+  const assign = vi.fn();
+  const alert = vi.fn();
+  vi.stubGlobal("window", { location: { assign }, alert });
+  const fetchSpy = vi.fn(async () => ({
+    ok: true,
+    json: async () => ({ url: "https://auth.example/authorize?state=s" }),
+  }));
+  vi.stubGlobal("fetch", fetchSpy);
+  await hostedSignIn();
+  expect(fetchSpy).toHaveBeenCalledTimes(1);
+  const [path, init] = fetchSpy.mock.calls[0] as unknown as [
+    string,
+    RequestInit,
+  ];
+  expect(path).toBe("/api/session");
+  expect(init.method).toBe("POST");
+  expect(JSON.parse(String(init.body))).toEqual({ action: "login" });
+  expect(assign).toHaveBeenCalledWith("https://auth.example/authorize?state=s");
+  expect(alert).not.toHaveBeenCalled();
+  // WorkOS unavailable: one clear message, the landing stays.
+  assign.mockClear();
+  vi.stubGlobal(
+    "fetch",
+    vi.fn(async () => ({ ok: false, json: async () => ({}) })),
+  );
+  await hostedSignIn();
+  expect(assign).not.toHaveBeenCalled();
+  expect(alert).toHaveBeenCalledWith(
+    "WorkOS is unavailable. Please try again.",
+  );
+});
+test("Sign in stays visible beside Open demo down to 320px", () => {
+  const css = read("components/landing/landing.module.css");
+  expect(css).toMatch(/\.root \.signIn \{[^}]*color: var\(--ink\)/);
+  expect(css).toMatch(
+    /\.root \.signIn:hover \{[^}]*color: var\(--safety-ink\)/,
+  );
+  expect(css).toMatch(/\.open,\s*\.root \.signIn \{[^}]*flex-shrink: 0/);
+  // Only the quiet section links hide on small screens.
+  for (const rule of css.match(/[^{}]+\{[^}]*display: none[^}]*\}/g) ?? [])
+    expect(rule).not.toMatch(/signIn|\.open|\.brand|\.links/);
+  expect(css).toMatch(
+    /@media \(max-width: 400px\) \{[\s\S]*?\.brand \{[^}]*font-size: 16px/,
+  );
+  // The shared orange focus outline covers the button.
+  expect(css).toMatch(
+    /\.root button:focus-visible[^{]*\{[^}]*outline: 3px solid var\(--safety\)/,
   );
 });

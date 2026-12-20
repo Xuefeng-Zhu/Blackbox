@@ -13,7 +13,7 @@
 - **Auth:** WorkOS (team mode only)
 - **AI models:** assemblyai-stt-3-7-realtime-agent, assemblyai-tts-1-1, gpt-6-luna, universal-3-pro and universal-2 (recorded audio)
 - **Started:** 2026-12-19T22:33:32Z
-- **Last updated:** 2026-12-20T08:24:57Z
+- **Last updated:** 2026-12-20T08:58:23Z
 
 ## Partner evidence
 
@@ -105,9 +105,15 @@ Moved both incident queues into a collapsible sidebar. Verified search and draft
 In one live browser session, AssemblyAI recognized a synthetic claim and confirmation as separate turns. The guest room recorded one assignment. A follow-up went to GPT-6 Luna, which reported that the clock case had no Entire checkpoint. The agent spoke the reply and resumed listening (`app/demo/LiveAgent.tsx`, `lib/liveAgent.ts`).
 Deployed short-lived streaming token issuance and speech synthesis to Convex with separate quotas for anonymous and team use (`convex/liveVoice.ts`, `convex/demoQuota.ts`, `tests/liveAgent.test.ts`).
 
-### 2026-12-20 - working tree
+### 2026-12-20 - ce184d6
 Reworked the homepage around the journey from a Sentry alert to an investigation report. The coupon example shows why a passing test expected the exception. Voice is an optional way to investigate (`components/landing/Landing.tsx`, `tests/route.test.ts`).
 Shared shadcn/ui and Radix controls across the guest and team queues, investigation panels and guided demos (`components/ui`, `components/QueueControls.tsx`, `components/TriageControls.tsx`).
 Verified assignment, mitigation, resolution and reopening across two guest tabs. Exported the handoff and checked the existing Node.js and Next.js verification results. The mobile drawer kept its filters and returned focus after selection (`components/QueueLayout.tsx`, `components/Verification.tsx`).
 Signed in with WorkOS locally and switched between the two team incidents. Signing out returned to the public homepage. All 123 automated tests and the production build passed.
 Fixed a desktop layout that squeezed the first incident title into 12 lines. Checked all three titles at 13 viewport widths from 320 to 1920 pixels and added a regression check (`components/landing/landing.module.css`, `tests/route.test.ts`).
+
+### 2026-12-20 - working tree
+Added 100 controlled Sentry repeats to each of three incidents. Each issue now has 101 events. The chart separates the original from the repeat run and publishes only dates and aggregated counts for the repeats (`lib/demoVolume.json`, `components/DemoVolume.tsx`).
+Deployed the updated Q&A action to Convex. Asked GPT-6 Luna about all three issues and verified the counts and peak rate against Sentry. The repeats measure test activity only (`convex/demoAsk.ts`, `tests/demoVolume.test.ts`).
+Added WorkOS sign-in to the homepage, moved incident switching to the sidebar and kept room invitations separate from public case links. Verified sign-in, sign-out and sharing in Chrome (`app/home.tsx`, `components/CaseLink.tsx`).
+Aligned the incident timeline and evidence panels. The Daytona receipt now compares the failure with the proposed result and shows whether both control inputs stayed unchanged. Checked all three receipts on desktop and mobile (`components/DemoMode.tsx`, `components/Verification.tsx`).

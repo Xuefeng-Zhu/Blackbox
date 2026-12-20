@@ -1,6 +1,8 @@
 "use client";
 import {
+  createContext,
   useCallback,
+  useContext,
   useEffect,
   useId,
   useRef,
@@ -32,6 +34,28 @@ function subscribe(update: () => void) {
   const mq = window.matchMedia(drawerQuery);
   mq.addEventListener("change", update);
   return () => mq.removeEventListener("change", update);
+}
+
+// Lets the workspace header reach the mounted queue, so "Incidents" (header
+// tab, breadcrumb) shows and focuses the real sidebar: expands it when
+// collapsed, opens the sheet on small screens. Create one per workspace.
+export function createQueueReveal() {
+  let current: (() => void) | null = null;
+  return {
+    reveal: () => current?.(),
+    register(fn: () => void) {
+      current = fn;
+      return () => {
+        if (current === fn) current = null;
+      };
+    },
+  };
+}
+export type QueueReveal = ReturnType<typeof createQueueReveal>;
+export const QueueRevealContext = createContext<QueueReveal | null>(null);
+export function useQueueReveal() {
+  const slot = useContext(QueueRevealContext);
+  return useCallback(() => slot?.reveal(), [slot]);
 }
 
 // Incident queue as a persistent left sidebar (desktop) or a Radix sheet
@@ -71,16 +95,38 @@ export default function QueueLayout({
   const rail = useRef<HTMLButtonElement>(null);
   const collapser = useRef<HTMLButtonElement>(null);
   const scrollTop = useRef(0);
+  // Element that revealed the sheet from outside it (header tab or
+  // breadcrumb), so focus returns there instead of the in-page trigger.
+  const opener = useRef<HTMLElement | null>(null);
   // Control to focus after the next commit, when the one that had focus is
   // about to disappear (collapse, expand, resize into the sheet layout).
-  const refocus = useRef<"trigger" | "rail" | "collapse" | null>(null);
+  const refocus = useRef<"trigger" | "rail" | "collapse" | "queue" | null>(
+    null,
+  );
   useEffect(() => {
     const target = refocus.current;
     if (!target) return;
     refocus.current = null;
+    if (target === "queue") return focusQueue(panel.current);
     const el = { trigger, rail, collapse: collapser }[target].current;
     el?.focus();
   });
+  // Register with the workspace header while this queue is mounted.
+  const slot = useContext(QueueRevealContext);
+  useEffect(() => {
+    if (!slot) return;
+    const reveal = () => {
+      if (window.matchMedia(drawerQuery).matches) {
+        const from = document.activeElement;
+        opener.current = from instanceof HTMLElement ? from : null;
+        setOpen(true);
+      } else if (collapsed) {
+        refocus.current = "queue";
+        setCollapsed(false);
+      } else focusQueue(panel.current);
+    };
+    return slot.register(reveal);
+  }, [slot, collapsed]);
   // Runs before React re-renders for the new width, so it can still see
   // whether focus was inside the sidebar that is about to go away.
   useEffect(() => {
@@ -184,7 +230,14 @@ export default function QueueLayout({
           {narrow && (
             <Sheet open={open} onOpenChange={setOpen}>
               <SheetTrigger asChild>
-                <Button ref={trigger} variant="outline" className="ql-trigger">
+                <Button
+                  ref={trigger}
+                  variant="outline"
+                  className="ql-trigger"
+                  onClick={() => {
+                    opener.current = null;
+                  }}
+                >
                   <ListFilter data-icon="inline-start" aria-hidden /> {label}
                   <Badge variant="brand" className="px-1.5 font-mono">
                     {count}
@@ -196,6 +249,14 @@ export default function QueueLayout({
                 side="left"
                 closeLabel={"Close " + label}
                 className="flex w-[min(340px,88vw)] flex-col gap-0 rounded-r-xl p-0 pb-[env(safe-area-inset-bottom)] sm:max-w-none"
+                onCloseAutoFocus={(e) => {
+                  // Opened by reveal: return focus to the tab or breadcrumb.
+                  const back = opener.current;
+                  opener.current = null;
+                  if (!back?.isConnected) return;
+                  e.preventDefault();
+                  back.focus();
+                }}
                 onOpenAutoFocus={(e) => {
                   // Start on the open incident, else the first control.
                   const selected = sheet.current?.querySelector<HTMLElement>(
@@ -224,4 +285,14 @@ export default function QueueLayout({
       </div>
     </TooltipProvider>
   );
+}
+
+// Focus the open incident in the sidebar, else its first control.
+function focusQueue(panel: HTMLElement | null) {
+  const el =
+    panel?.querySelector<HTMLElement>('[aria-selected="true"]') ??
+    panel?.querySelector<HTMLElement>(
+      "button:not([disabled]), input:not([disabled]), [tabindex]:not([tabindex='-1'])",
+    );
+  el?.focus();
 }

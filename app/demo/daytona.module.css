@@ -1,33 +1,17 @@
-/* Daytona receipt table: on phones each input becomes a two-column card
-   (Original | Candidate) so long outcomes never scroll sideways. */
-@media (max-width: 610px) {
-  .receipt thead {
-    position: absolute;
-    clip-path: inset(50%);
-  }
-  .receipt tr {
-    display: grid;
-    grid-template-columns: 1fr 1fr;
-    gap: 4px;
-  }
-  .receipt tbody th {
-    grid-column: 1/-1;
-    border: 0;
-    padding-bottom: 0;
-    font-weight: 600;
-  }
-  .receipt td {
-    font-size: 13px;
-    padding-left: 0;
-  }
-  .receipt td::before {
-    display: block;
-    margin-bottom: 3px;
-    color: var(--gray);
-    font-size: 11px;
-    content: "Original";
-  }
-  .receipt td:last-child::before {
-    content: "Candidate";
+/* Daytona receipt: original | candidate for each input. The list is its own
+   size container, so a narrow card (a 340 px column, a phone) stacks the two
+   values and long errors wrap instead of clipping or scrolling sideways. */
+.rows {
+  container-type: inline-size;
+  min-width: 0;
+}
+.pair {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 6px;
+}
+@container (min-width: 22rem) {
+  .pair {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
   }
 }
