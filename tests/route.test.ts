@@ -144,7 +144,7 @@ test("hero leads with the SRE workflow; voice is an optional briefing below it",
   // shadcn/ui primitives: Button links via asChild, Badge and Separator.
   expect(landing).toContain('from "@/components/ui/button"');
   expect(landing).toMatch(/<Button asChild[^>]*>\s*<a href=\{demoEntry\}>/);
-  expect(landing).toMatch(/<Button\s+asChild[^>]*>\s*<a href="#how">/);
+  expect(landing).toContain('href="#how"');
   expect(landing).toContain('from "@/components/ui/badge"');
   expect(landing).toContain('from "@/components/ui/separator"');
   // Order: hero, then the #how trail with the briefing, then #cases.
@@ -169,6 +169,23 @@ test("hero leads with the SRE workflow; voice is an optional briefing below it",
   expect(landing).toContain("Listen to the incident briefing");
   expect(landing).toContain("Choose an incident to investigate.");
   expect(landing).toContain("It does not prove the change caused the error.");
+});
+
+test("the hero and README link to the same YouTube walkthrough", () => {
+  const html = renderToStaticMarkup(createElement(Landing));
+  const hero = html.slice(
+    html.indexOf('id="hero-title"'),
+    html.indexOf('id="how"'),
+  );
+  const url = read("README.md").match(
+    /\]\((https:\/\/youtu\.be\/[\w-]{11})\)/,
+  )?.[1];
+  expect(url).toBeDefined();
+  const video = hero.split(`href="${url}"`)[1]?.split("</a>")[0];
+  expect(video).toContain('target="_blank"');
+  expect(video).toContain('rel="noopener noreferrer"');
+  expect(video).toContain("Watch video (90s)");
+  expect(hero).toContain(`href="${demoEntry}"`);
 });
 
 test("the incident trail uses only the public coupon record", () => {

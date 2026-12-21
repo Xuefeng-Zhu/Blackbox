@@ -1,14 +1,7 @@
 "use client";
 import { useEffect, useRef, useState } from "react";
 import Link from "next/link";
-import {
-  ArrowDown,
-  ArrowRight,
-  ArrowUpRight,
-  Pause,
-  Play,
-  RotateCcw,
-} from "lucide-react";
+import { ArrowRight, ArrowUpRight, Pause, Play, RotateCcw } from "lucide-react";
 import spoken from "@/app/demo/spoken.json";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -310,8 +303,17 @@ export default function Landing({ signIn }: { signIn?: () => unknown }) {
                 size="lg"
                 className={styles.secondary}
               >
-                <a href="#how">
-                  See the workflow <ArrowDown size={16} aria-hidden />
+                <a
+                  href="https://youtu.be/tygcOcfcDoo"
+                  target="_blank"
+                  rel="noopener noreferrer"
+                >
+                  <Play size={16} aria-hidden />
+                  Watch video (90s)
+                  <span className="sr-only">
+                    {" "}
+                    on YouTube (opens in a new tab)
+                  </span>
                 </a>
               </Button>
             </div>

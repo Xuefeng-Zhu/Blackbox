@@ -271,7 +271,7 @@
   transform: translateX(3px);
 }
 .secondary:hover svg {
-  transform: translateY(2px);
+  transform: translateX(2px);
 }
 .note {
   margin: 0;
@@ -752,7 +752,8 @@
   .actions {
     width: 100%;
   }
-  .root .primary {
+  .root .primary,
+  .root .secondary {
     width: 100%;
   }
   .root .steps > li {

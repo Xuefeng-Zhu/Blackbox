@@ -2,7 +2,7 @@
 
 **From a Sentry alert to a verified candidate fix and a handoff.** Blackbox gives on-call engineers one workspace to claim an incident, trace the release, reproduce the failure and compare a proposed fix against the original behavior.
 
-[Open demo](https://blackbox-buildbreak.vercel.app/#case=coupon) · [Judge walkthrough](docs/sponsors.md) · [Run locally](#run-locally) · [Build log](hackathon.md)
+[Open demo](https://blackbox-buildbreak.vercel.app/#case=coupon) · [Watch the 90-second demo on YouTube](https://youtu.be/tygcOcfcDoo) · [Judge walkthrough](docs/sponsors.md) · [Run locally](#run-locally) · [Build log](hackathon.md)
 
 ## Build Break sponsors
 
